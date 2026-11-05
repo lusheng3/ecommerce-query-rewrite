@@ -1,6 +1,6 @@
 # ESCI Query Rewrite — Experiment Report
 
-Generated: 2026-11-05T13:49:18.184818600Z
+Generated: 2026-11-05T13:50:36.258966800Z
 
 Backend: **offline-heuristic** · Variants: 370
 
@@ -133,6 +133,15 @@ Rows: M0 label at rank slot i. Columns: M3 label at the same slot.
 | C | 23 | 5 | 158 | 19 |
 | I | 120 | 77 | 10 | 1171 |
 
+### 3.2 Worked examples (M3, first rewritten row per defect)
+
+| Group | Defect | Original | Rewrite | Level | CPR | RecallE M0 → M3 |
+|---|---|---|---|---|---:|---|
+| es | short | utensilios ecologicos | utensilios ecologico | L0 | 1.000 | 0.308 → 0.231 |
+| es | constrained | 4 pin conector led sin soldadura | 4 pin conector led | L0 | 1.000 | 0.310 → 0.345 |
+| es | typo | oro cadena hombue | oro cadena hombre | L0 | 1.000 | 0.214 → 0.286 |
+| code_switch | code_switch | galaxy s8 plus battery ケース with screen cover | galaxy s8 plus battery case with screen cover | L0 | 1.000 | 1.000 → 1.000 |
+
 ## 4. Multilingual degradation
 
 Catalog vocabulary coverage is the resource proxy. `r` is the Pearson
@@ -188,7 +197,22 @@ Across all groups, M3 has 2 NDCG-up/RecallE-down queries out of 370 (0.5%). The 
 8. **Negation scope**: negations are checked for fidelity but not applied as
    retrieval filters; absence is not reliably encoded in product text.
 
-## 7. Reproduce
+## 7. Threats to validity
+
+- **Construct validity**: CPR only sees constraints the extractor knows.
+  Colors, genders, attributes, and numbers are covered; brands, materials,
+  and implied constraints are not. The human sheet is the check for that gap.
+- **Internal validity**: typo and code-switch variants are synthetic, and the
+  offline router is conservative. Both reduce the observed treatment effect.
+- **External validity**: the catalog is a 5,000-distractor sample, not the full
+  ESCI catalog; recall levels are therefore sample-specific.
+- **Conclusion validity**: bootstrap intervals cover the sampled queries, not
+  the population of all shoppers. Report them as uncertainty, not significance.
+- **Metric validity**: ESCI labels are relevance judgments made for the original
+  query. Reusing them for a synthetic typo or code-switch variant assumes the
+  intent is unchanged; that assumption is explicit, not proven.
+
+## 8. Reproduce
 
 ```bash
 mvn -q -DskipTests package

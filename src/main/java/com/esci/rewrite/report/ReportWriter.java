@@ -279,6 +279,36 @@ public final class ReportWriter {
             md.append('\n');
         }
 
+        // Worked examples make the schema and gate concrete. One example per defect
+        // class, chosen deterministically as the first rewritten row in the M3 slice.
+        md.append("\n### 3.2 Worked examples (M3, first rewritten row per defect)\n\n");
+        md.append("| Group | Defect | Original | Rewrite | Level | CPR | RecallE M0 → M3 |\n");
+        md.append("|---|---|---|---|---|---:|---|\n");
+        Map<String, QueryResult> m0ByVariant = new LinkedHashMap<>();
+        for (QueryResult row : results) {
+            if (row.method().equals("M0")) {
+                m0ByVariant.put(row.variantId(), row);
+            }
+        }
+        for (String defect : DEFECTS) {
+            QueryResult pick = results.stream()
+                    .filter(row -> row.method().equals("M3") && row.defect().equals(defect))
+                    .filter(row -> !row.originalQuery().equalsIgnoreCase(row.rewrittenQuery()))
+                    .sorted(Comparator.comparing(QueryResult::variantId))
+                    .findFirst()
+                    .orElse(null);
+            if (pick == null) {
+                continue;
+            }
+            QueryResult base = m0ByVariant.get(pick.variantId());
+            double baseRecall = base == null ? 0.0 : base.recallExact();
+            md.append(String.format(Locale.ROOT,
+                    "| %s | %s | %s | %s | %s | %.3f | %.3f → %.3f |%n",
+                    pick.group(), pick.defect(),
+                    escapeMarkdown(pick.originalQuery()), escapeMarkdown(pick.rewrittenQuery()),
+                    pick.level(), pick.cpr(), baseRecall, pick.recallExact()));
+        }
+
         md.append("\n## 4. Multilingual degradation\n\n");
         md.append("Catalog vocabulary coverage is the resource proxy. `r` is the Pearson\n");
         md.append("correlation between coverage and per-query ΔRecallE against M0.\n\n");
@@ -395,7 +425,21 @@ public final class ReportWriter {
         md.append("8. **Negation scope**: negations are checked for fidelity but not applied as\n")
                 .append("   retrieval filters; absence is not reliably encoded in product text.\n\n");
 
-        md.append("## 7. Reproduce\n\n");
+        md.append("## 7. Threats to validity\n\n");
+        md.append("- **Construct validity**: CPR only sees constraints the extractor knows.\n")
+                .append("  Colors, genders, attributes, and numbers are covered; brands, materials,\n")
+                .append("  and implied constraints are not. The human sheet is the check for that gap.\n")
+                .append("- **Internal validity**: typo and code-switch variants are synthetic, and the\n")
+                .append("  offline router is conservative. Both reduce the observed treatment effect.\n")
+                .append("- **External validity**: the catalog is a 5,000-distractor sample, not the full\n")
+                .append("  ESCI catalog; recall levels are therefore sample-specific.\n")
+                .append("- **Conclusion validity**: bootstrap intervals cover the sampled queries, not\n")
+                .append("  the population of all shoppers. Report them as uncertainty, not significance.\n")
+                .append("- **Metric validity**: ESCI labels are relevance judgments made for the original\n")
+                .append("  query. Reusing them for a synthetic typo or code-switch variant assumes the\n")
+                .append("  intent is unchanged; that assumption is explicit, not proven.\n\n");
+
+        md.append("## 8. Reproduce\n\n");
         md.append("```bash\n");
         md.append("mvn -q -DskipTests package\n");
         md.append("java -jar target/esci-query-rewrite-0.1.0-SNAPSHOT.jar run-experiment \\\n");
@@ -557,6 +601,11 @@ public final class ReportWriter {
             return 0.0;
         }
         return covariance / Math.sqrt(varianceX * varianceY);
+    }
+
+    private static String escapeMarkdown(String value) {
+        String text = value == null ? "" : value;
+        return text.replace("|", "\\|").replace("\n", " ");
     }
 
     private static String csv(String value) {
