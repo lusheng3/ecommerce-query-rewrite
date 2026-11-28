@@ -92,3 +92,5 @@ that has been exposed outside a secret manager.
 
 See [MVP_DESIGN.md](docs/MVP_DESIGN.md) for the implementation contract.
 
+See [VALIDATION.md](docs/VALIDATION.md) for the frozen MVP-0 validation record.
+
