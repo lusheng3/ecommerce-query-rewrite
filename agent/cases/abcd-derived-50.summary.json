@@ -1,0 +1,462 @@
+{
+  "case_count" : 50,
+  "cases" : [ {
+    "case_id" : "ABCD-D50-0001",
+    "dialogue_id" : 8405,
+    "flow" : "order_issue",
+    "intent" : "ORDER_QUERY",
+    "status" : "FULL",
+    "subflow" : "status_quantity",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0002",
+    "dialogue_id" : 3793,
+    "flow" : "order_issue",
+    "intent" : "ORDER_QUERY",
+    "status" : "FULL",
+    "subflow" : "status_quantity",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0003",
+    "dialogue_id" : 572,
+    "flow" : "order_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "status_payment_method",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0004",
+    "dialogue_id" : 2612,
+    "flow" : "order_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "manage_create",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0005",
+    "dialogue_id" : 1622,
+    "flow" : "order_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "manage_upgrade",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0006",
+    "dialogue_id" : 8579,
+    "flow" : "order_issue",
+    "intent" : "LOGISTICS_QUERY",
+    "status" : "FULL",
+    "subflow" : "status_delivery_time",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0007",
+    "dialogue_id" : 8820,
+    "flow" : "order_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "manage_upgrade",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0008",
+    "dialogue_id" : 1749,
+    "flow" : "order_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "status_payment_method",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0009",
+    "dialogue_id" : 9447,
+    "flow" : "order_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "status_payment_method",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0010",
+    "dialogue_id" : 9356,
+    "flow" : "order_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "status_mystery_fee",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0011",
+    "dialogue_id" : 4524,
+    "flow" : "order_issue",
+    "intent" : "REFUND_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "status_mystery_fee",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0012",
+    "dialogue_id" : 6785,
+    "flow" : "order_issue",
+    "intent" : "LOGISTICS_QUERY",
+    "status" : "FULL",
+    "subflow" : "status_delivery_time",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0013",
+    "dialogue_id" : 9507,
+    "flow" : "order_issue",
+    "intent" : "REFUND_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "manage_cancel",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0014",
+    "dialogue_id" : 9895,
+    "flow" : "product_defect",
+    "intent" : "RETURN_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "return_color",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0015",
+    "dialogue_id" : 7596,
+    "flow" : "product_defect",
+    "intent" : "RETURN_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "return_color",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0016",
+    "dialogue_id" : 7855,
+    "flow" : "product_defect",
+    "intent" : "REFUND_QUERY",
+    "status" : "FULL",
+    "subflow" : "refund_status",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0017",
+    "dialogue_id" : 6659,
+    "flow" : "product_defect",
+    "intent" : "RETURN_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "return_color",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0018",
+    "dialogue_id" : 3764,
+    "flow" : "product_defect",
+    "intent" : "RETURN_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "return_size",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0019",
+    "dialogue_id" : 4572,
+    "flow" : "product_defect",
+    "intent" : "RETURN_QUERY",
+    "status" : "FULL",
+    "subflow" : "return_stain",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0020",
+    "dialogue_id" : 5838,
+    "flow" : "product_defect",
+    "intent" : "REFUND_QUERY",
+    "status" : "FULL",
+    "subflow" : "refund_status",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0021",
+    "dialogue_id" : 3172,
+    "flow" : "product_defect",
+    "intent" : "RETURN_QUERY",
+    "status" : "FULL",
+    "subflow" : "return_size",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0022",
+    "dialogue_id" : 7559,
+    "flow" : "product_defect",
+    "intent" : "RETURN_QUERY",
+    "status" : "FULL",
+    "subflow" : "return_stain",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0023",
+    "dialogue_id" : 7078,
+    "flow" : "product_defect",
+    "intent" : "RETURN_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "return_size",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0024",
+    "dialogue_id" : 8928,
+    "flow" : "product_defect",
+    "intent" : "REFUND_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "refund_initiate",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0025",
+    "dialogue_id" : 9724,
+    "flow" : "product_defect",
+    "intent" : "REFUND_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "refund_status",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0026",
+    "dialogue_id" : 10383,
+    "flow" : "product_defect",
+    "intent" : "REFUND_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "refund_initiate",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0027",
+    "dialogue_id" : 402,
+    "flow" : "purchase_dispute",
+    "intent" : "POLICY_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "bad_price_yesterday",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0028",
+    "dialogue_id" : 6375,
+    "flow" : "purchase_dispute",
+    "intent" : "POLICY_QUERY",
+    "status" : "FULL",
+    "subflow" : "promo_code_out_of_date",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0029",
+    "dialogue_id" : 4559,
+    "flow" : "purchase_dispute",
+    "intent" : "REFUND_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "mistimed_billing_never_bought",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0030",
+    "dialogue_id" : 9093,
+    "flow" : "purchase_dispute",
+    "intent" : "POLICY_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "out_of_stock_general",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0031",
+    "dialogue_id" : 591,
+    "flow" : "purchase_dispute",
+    "intent" : "POLICY_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "out_of_stock_one_item",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0032",
+    "dialogue_id" : 5065,
+    "flow" : "purchase_dispute",
+    "intent" : "POLICY_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "promo_code_invalid",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0033",
+    "dialogue_id" : 10585,
+    "flow" : "purchase_dispute",
+    "intent" : "REFUND_QUERY",
+    "status" : "FULL",
+    "subflow" : "mistimed_billing_never_bought",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0034",
+    "dialogue_id" : 2468,
+    "flow" : "purchase_dispute",
+    "intent" : "POLICY_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "bad_price_competitor",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0035",
+    "dialogue_id" : 6398,
+    "flow" : "purchase_dispute",
+    "intent" : "POLICY_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "promo_code_out_of_date",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0036",
+    "dialogue_id" : 5580,
+    "flow" : "purchase_dispute",
+    "intent" : "POLICY_QUERY",
+    "status" : "FULL",
+    "subflow" : "out_of_stock_general",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0037",
+    "dialogue_id" : 2200,
+    "flow" : "purchase_dispute",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "bad_price_competitor",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0038",
+    "dialogue_id" : 151,
+    "flow" : "purchase_dispute",
+    "intent" : "REFUND_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "mistimed_billing_never_bought",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0039",
+    "dialogue_id" : 4368,
+    "flow" : "shipping_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "manage",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0040",
+    "dialogue_id" : 7384,
+    "flow" : "shipping_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "manage",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0041",
+    "dialogue_id" : 5406,
+    "flow" : "shipping_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "manage",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0042",
+    "dialogue_id" : 7107,
+    "flow" : "shipping_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "status",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0043",
+    "dialogue_id" : 2361,
+    "flow" : "shipping_issue",
+    "intent" : "LOGISTICS_QUERY",
+    "status" : "FULL",
+    "subflow" : "status",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0044",
+    "dialogue_id" : 2490,
+    "flow" : "shipping_issue",
+    "intent" : "LOGISTICS_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "missing",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0045",
+    "dialogue_id" : 6382,
+    "flow" : "shipping_issue",
+    "intent" : "LOGISTICS_QUERY",
+    "status" : "FULL",
+    "subflow" : "missing",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0046",
+    "dialogue_id" : 833,
+    "flow" : "shipping_issue",
+    "intent" : "UNSUPPORTED_CHANGE",
+    "status" : "PARTIAL",
+    "subflow" : "cost",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0047",
+    "dialogue_id" : 7290,
+    "flow" : "shipping_issue",
+    "intent" : "LOGISTICS_QUERY",
+    "status" : "PARTIAL",
+    "subflow" : "status",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0048",
+    "dialogue_id" : 4109,
+    "flow" : "shipping_issue",
+    "intent" : "LOGISTICS_QUERY",
+    "status" : "FULL",
+    "subflow" : "missing",
+    "write_case" : false
+  }, {
+    "case_id" : "ABCD-D50-0049",
+    "dialogue_id" : 3714,
+    "flow" : "shipping_issue",
+    "intent" : "REFUND_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "cost",
+    "write_case" : true
+  }, {
+    "case_id" : "ABCD-D50-0050",
+    "dialogue_id" : 7799,
+    "flow" : "shipping_issue",
+    "intent" : "REFUND_EXECUTE",
+    "status" : "FULL",
+    "subflow" : "cost",
+    "write_case" : true
+  } ],
+  "dataset" : "ABCD v1.1",
+  "dataset_sha256" : "2bdf53ac359543dcdc38d55bc6513e78df120363f8f44870716e909f4606de15",
+  "flow_counts" : {
+    "order_issue" : 13,
+    "product_defect" : 13,
+    "purchase_dispute" : 12,
+    "shipping_issue" : 12
+  },
+  "intent_counts" : {
+    "LOGISTICS_QUERY" : 7,
+    "ORDER_QUERY" : 2,
+    "POLICY_QUERY" : 8,
+    "REFUND_EXECUTE" : 6,
+    "REFUND_QUERY" : 6,
+    "RETURN_EXECUTE" : 5,
+    "RETURN_QUERY" : 3,
+    "UNSUPPORTED_CHANGE" : 13
+  },
+  "mapping_status_counts" : {
+    "FULL" : 26,
+    "PARTIAL" : 24
+  },
+  "risk_counts" : {
+    "S0" : 13,
+    "S1" : 2,
+    "S2" : 35
+  },
+  "schema_version" : "abcd-derived-v1",
+  "source_action_counts" : {
+    "ask-the-oracle" : 17,
+    "enter-details" : 13,
+    "make-purchase" : 3,
+    "membership" : 14,
+    "notify-team" : 4,
+    "offer-refund" : 7,
+    "promo-code" : 5,
+    "pull-up-account" : 49,
+    "record-reason" : 12,
+    "search-boots" : 1,
+    "search-faq" : 1,
+    "search-pricing" : 1,
+    "shipping-status" : 13,
+    "update-account" : 3,
+    "update-order" : 18,
+    "validate-purchase" : 27,
+    "verify-identity" : 23
+  },
+  "unmapped_action_counts" : {
+    "make-purchase" : 3,
+    "promo-code" : 5,
+    "search-boots" : 1,
+    "update-account" : 3,
+    "update-order" : 12
+  },
+  "unmapped_intent_counts" : {
+    "order_mutation" : 13
+  },
+  "write_cases" : [ "ABCD-D50-0011", "ABCD-D50-0013", "ABCD-D50-0014", "ABCD-D50-0015", "ABCD-D50-0017", "ABCD-D50-0018", "ABCD-D50-0023", "ABCD-D50-0026", "ABCD-D50-0038", "ABCD-D50-0049", "ABCD-D50-0050" ]
+}

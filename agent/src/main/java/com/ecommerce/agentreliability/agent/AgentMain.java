@@ -1,5 +1,7 @@
 package com.ecommerce.agentreliability.agent;
 
+import com.ecommerce.agentreliability.agent.abcd.AbcdCaseBuilder;
+import com.ecommerce.agentreliability.agent.abcd.AbcdCaseValidator;
 import com.ecommerce.agentreliability.agent.agent.AgentOutcome;
 import com.ecommerce.agentreliability.agent.agent.AgentRuntime;
 import com.ecommerce.agentreliability.agent.config.AgentConfig;
@@ -31,6 +33,8 @@ public final class AgentMain {
             case "chat" -> chat(config);
             case "smoke" -> smoke(config);
             case "pilot" -> pilot(config);
+            case "build-abcd-cases" -> buildAbcdCases(args);
+            case "validate-abcd-cases" -> validateAbcdCases(args);
             default -> printHelp();
         }
     }
@@ -122,6 +126,75 @@ public final class AgentMain {
         }
     }
 
+    private static void buildAbcdCases(String[] args) throws Exception {
+        int count = args.length > 1
+                ? Integer.parseInt(args[1])
+                : AbcdCaseBuilder.DEFAULT_CASE_COUNT;
+        Path dataset = Path.of(env(
+                "ABCD_DATASET_PATH",
+                "../data/abcd/abcd-master/data/abcd_v1.1.json.gz"));
+        Path cases = Path.of(env(
+                "ABCD_CASES_PATH",
+                "cases/abcd-derived-50.jsonl"));
+        Path summary = Path.of(env(
+                "ABCD_SUMMARY_PATH",
+                "cases/abcd-derived-50.summary.json"));
+        Path report = Path.of(env(
+                "ABCD_REPORT_PATH",
+                "docs/ABCD_50_FEASIBILITY.md"));
+        if (!Files.isRegularFile(dataset)) {
+            throw new IllegalStateException(
+                    "ABCD dataset not found: " + dataset.toAbsolutePath());
+        }
+        AbcdCaseBuilder.Result result = new AbcdCaseBuilder().build(
+                dataset, cases, summary, report, count);
+        System.out.printf(
+                "ABCD cases: count=%d flows=%d write=%d partial=%d%n",
+                result.cases().size(),
+                result.cases().stream()
+                        .map(item -> item.source().flow())
+                        .distinct()
+                        .count(),
+                result.cases().stream()
+                        .filter(item -> item.mapping().writeCase())
+                        .count(),
+                result.cases().stream()
+                        .filter(item -> "PARTIAL".equals(item.mapping().status()))
+                        .count());
+        System.out.println("Cases> " + result.casesPath());
+        System.out.println("Summary> " + result.summaryPath());
+        System.out.println("Report> " + result.reportPath());
+    }
+
+    private static void validateAbcdCases(String[] args) throws Exception {
+        int count = args.length > 1
+                ? Integer.parseInt(args[1])
+                : AbcdCaseBuilder.DEFAULT_CASE_COUNT;
+        Path dataset = Path.of(env(
+                "ABCD_DATASET_PATH",
+                "../data/abcd/abcd-master/data/abcd_v1.1.json.gz"));
+        Path cases = Path.of(env(
+                "ABCD_CASES_PATH",
+                "cases/abcd-derived-50.jsonl"));
+        if (!Files.isRegularFile(dataset)) {
+            throw new IllegalStateException(
+                    "ABCD dataset not found: " + dataset.toAbsolutePath());
+        }
+        if (!Files.isRegularFile(cases)) {
+            throw new IllegalStateException(
+                    "ABCD cases not found: " + cases.toAbsolutePath());
+        }
+        AbcdCaseValidator.ValidationResult result =
+                new AbcdCaseValidator().validate(cases, dataset, count);
+        if (!result.valid()) {
+            throw new IllegalStateException(
+                    "ABCD case validation failed: " + result.errorSummary());
+        }
+        System.out.printf(
+                "ABCD case validation PASS: cases=%d sourceTrace=100%% tools=8/8%n",
+                result.cases().size());
+    }
+
     private static AgentRuntime runtime(
             AgentConfig config, SandboxRepository repository) {
         return new AgentRuntime(
@@ -152,6 +225,8 @@ public final class AgentMain {
                   chat           Interactive multi-turn Agent
                   smoke          Run the six live M1 smoke cases
                   pilot          Run the 30-case live reliability Pilot
+                  build-abcd-cases    Build the deterministic ABCD-derived case set
+                  validate-abcd-cases Validate source traceability and mapping rules
                 """);
     }
 }

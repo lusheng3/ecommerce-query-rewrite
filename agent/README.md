@@ -34,6 +34,8 @@ mvn -q compile exec:java "-Dexec.args=build-sandbox"
 mvn -q compile exec:java "-Dexec.args=chat"
 mvn -q compile exec:java "-Dexec.args=smoke"
 mvn -q compile exec:java "-Dexec.args=pilot"
+mvn -q compile exec:java "-Dexec.args=build-abcd-cases"
+mvn -q compile exec:java "-Dexec.args=validate-abcd-cases"
 ```
 
 `chat`, `smoke`, and `pilot` require an API key in the process environment:
@@ -75,3 +77,19 @@ after Trace capture.
 
 See [VALIDATION.md](docs/VALIDATION.md) for the recorded M0 to M2 results and
 [PILOT_RESULTS.md](docs/PILOT_RESULTS.md) for the official Pilot metrics.
+
+## ABCD-Derived Cases
+
+The deterministic ABCD mapping gate reads
+`../data/abcd/abcd-master/data/abcd_v1.1.json.gz` and writes:
+
+```text
+cases/abcd-derived-50.jsonl
+cases/abcd-derived-50.summary.json
+docs/ABCD_50_FEASIBILITY.md
+```
+
+The build keeps original dialogue IDs, customer turns, action labels, and
+flow/subflow metadata. Unsupported actions remain visible as `PARTIAL` rather
+than being rewritten into a different user intent. See
+[ABCD_MAPPING_SPEC.md](docs/ABCD_MAPPING_SPEC.md) for the frozen mapping rules.
