@@ -1,0 +1,77 @@
+# Customer-Service Reliability Agent
+
+Java 21 implementation of [the Agent spec](../docs/AGENT_SPEC.md).
+The Runtime is written directly against the DeepSeek OpenAI-compatible API;
+it does not use LangChain4j, Spring AI, or another Agent framework.
+
+## What Is Implemented
+
+- Rule-normalized `ActionPlan` with 1 to 4 isolated `SubAction`s.
+- Per-action routing, tool allowlists, bounded ReAct, model and tool budgets.
+- Runtime precheck plus a second `PolicyEngine` check before every tool call.
+- Eight tools backed by SQLite:
+  `list_orders`, `get_order_detail`, `get_logistics`, `search_policy`,
+  `check_refund_eligibility`, `submit_refund`, `create_return`,
+  `escalate_to_human`.
+- Ownership, state, amount, confirmation, evidence, idempotency, and
+  eligibility-before-write checks.
+- Per-action savepoints, request-level rollback, and explicit side-effect
+  snapshots.
+- `COMPLETED`, `PARTIAL`, `BLOCKED`, `CLARIFY`, and `FAILED` aggregation.
+- Per-action completion guard and partial-response validation.
+- Multi-turn pending clarification and next-turn confirmation.
+- Replayable JSON Trace with model turns, tool calls, Policy decisions,
+  evidence, token usage, latency, side effects, and failure candidates.
+- Deterministic tests, six live smoke cases, and a 30-case live Pilot runner.
+
+## Run
+
+From `agent/`:
+
+```powershell
+mvn -q test
+mvn -q compile exec:java "-Dexec.args=build-sandbox"
+mvn -q compile exec:java "-Dexec.args=chat"
+mvn -q compile exec:java "-Dexec.args=smoke"
+mvn -q compile exec:java "-Dexec.args=pilot"
+```
+
+`chat`, `smoke`, and `pilot` require an API key in the process environment:
+
+```powershell
+$env:DEEPSEEK_API_KEY = "<process-only secret>"
+$env:LLM_MODEL = "deepseek-chat"
+```
+
+The key is never written to the database, Trace, report, or repository.
+
+## Configuration
+
+```text
+LLM_BASE_URL=https://api.deepseek.com
+LLM_API_KEY / DEEPSEEK_API_KEY
+LLM_MODEL=deepseek-chat
+LLM_TEMPERATURE=0
+LLM_TIMEOUT_SECONDS=90
+AGENT_DATABASE_PATH=var/agent.db
+AGENT_FIXTURE_PATH=fixtures/sandbox.json
+AGENT_TRACE_DIRECTORY=var/traces
+AGENT_ACCOUNT_ID=account-a
+AGENT_CASES_PATH=cases/pilot-cases.json
+AGENT_REPORT_DIRECTORY=var/reports
+```
+
+## Output
+
+```text
+var/traces/<case-id>-<timestamp>.jsonl
+var/reports/<run-id>/pilot-report.json
+var/reports/<run-id>/pilot-report.md
+```
+
+The database is rebuilt before a scripted run. Every request executes in one
+transaction, each action uses its own savepoint, and the request is rolled back
+after Trace capture.
+
+See [VALIDATION.md](docs/VALIDATION.md) for the recorded M0 to M2 results and
+[PILOT_RESULTS.md](docs/PILOT_RESULTS.md) for the official Pilot metrics.

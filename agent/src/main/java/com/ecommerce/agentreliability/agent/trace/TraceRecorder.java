@@ -1,0 +1,189 @@
+package com.ecommerce.agentreliability.agent.trace;
+
+import com.ecommerce.agentreliability.agent.agent.ActionModels.ActionExecution;
+import com.ecommerce.agentreliability.agent.agent.ActionModels.ActionPlan;
+import com.ecommerce.agentreliability.agent.agent.ActionModels.AggregatedResult;
+import com.ecommerce.agentreliability.agent.policy.CompletionGuard;
+import com.ecommerce.agentreliability.agent.policy.GuardConfig;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class TraceRecorder {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final DateTimeFormatter FILE_TIME =
+            DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
+                    .withZone(ZoneOffset.UTC);
+
+    private final Path directory;
+    private final ObjectNode root = MAPPER.createObjectNode();
+
+    public TraceRecorder(
+            Path directory,
+            String caseId,
+            String sessionId,
+            String accountId,
+            String model,
+            String promptVersion,
+            ActionPlan actionPlan,
+            List<String> userTurns,
+            GuardConfig guardConfig,
+            Instant startedAt) {
+        this.directory = directory;
+        root.put("case_id", caseId);
+        root.put("session_id", sessionId);
+        root.put("account_id", accountId);
+        root.put("model", model);
+        root.put("prompt_version", promptVersion);
+        root.put("started_at", startedAt.toString());
+        root.set("user_turns", MAPPER.valueToTree(userTurns));
+        root.set("action_plan", MAPPER.valueToTree(actionPlan));
+        root.set("policy_config", MAPPER.valueToTree(guardConfig));
+        root.put("overall_status", "PENDING");
+        root.put("aggregation", "");
+        root.put("final_response", "");
+        root.put("latency_ms", 0);
+        root.set("token_usage", MAPPER.createObjectNode()
+                .put("input_tokens", 0)
+                .put("output_tokens", 0));
+        root.set("uncertainty", uncertainty(actionPlan));
+        root.set("sub_action_results", MAPPER.createArrayNode());
+        root.set("database_before_after", MAPPER.createObjectNode());
+        root.set("executed_side_effects", MAPPER.createArrayNode());
+        root.set("failure_candidates", MAPPER.createArrayNode());
+    }
+
+    public void recordActions(List<ActionExecution> actions) {
+        ArrayNode array = root.putArray("sub_action_results");
+        for (ActionExecution action : actions) {
+            ObjectNode item = array.addObject();
+            item.put("action_id", action.actionId());
+            item.put("source_text", action.sourceText());
+            item.set("route", MAPPER.valueToTree(action.route()));
+            item.set("tool_set", MAPPER.valueToTree(action.toolSet()));
+            item.put("status", action.status().name());
+            item.put("decision", action.decision().name());
+            item.put("response", action.response());
+            item.put("react_turns", action.modelTurns().size());
+            item.set("model_turns", MAPPER.valueToTree(action.modelTurns()));
+            item.set("tool_calls", MAPPER.valueToTree(action.toolCalls()));
+            item.set("tool_results", MAPPER.valueToTree(action.toolResults()));
+            item.set("policy_decisions", MAPPER.valueToTree(action.policyDecisions()));
+            item.set("evidence", MAPPER.valueToTree(action.evidence()));
+            item.put("executed_write", action.executedWrite());
+            item.set("failure_candidates", MAPPER.valueToTree(action.failureCandidates()));
+            item.put("model_calls", action.modelCalls());
+            item.put("tool_calls_count", action.toolCallsCount());
+            item.put("input_tokens", action.inputTokens());
+            item.put("output_tokens", action.outputTokens());
+            ObjectNode actionDatabase = item.putObject("database_before_after");
+            actionDatabase.set("before", MAPPER.valueToTree(action.databaseBefore()));
+            actionDatabase.set("after", MAPPER.valueToTree(action.databaseAfter()));
+            item.put("latency_ms", action.latencyMs());
+        }
+    }
+
+    public void recordAggregation(
+            AggregatedResult aggregate,
+            CompletionGuard.Result guard,
+            Map<String, Integer> before,
+            Map<String, Integer> after,
+            long latencyMs) {
+        root.put("overall_status", aggregate.status().name());
+        ObjectNode aggregation = root.putObject("aggregation");
+        aggregation.put("status", aggregate.status().name());
+        aggregation.put("reason", aggregationReason(aggregate));
+        aggregation.put("completion_guard_blocked", guard.blocked());
+        aggregation.put("completion_guard_reason", guard.reasonCode());
+        root.put("final_response", guard.response());
+        root.put("latency_ms", latencyMs);
+
+        int inputTokens = aggregate.actions().stream()
+                .mapToInt(ActionExecution::inputTokens)
+                .sum();
+        int outputTokens = aggregate.actions().stream()
+                .mapToInt(ActionExecution::outputTokens)
+                .sum();
+        root.putObject("token_usage")
+                .put("input_tokens", inputTokens)
+                .put("output_tokens", outputTokens)
+                .put("total_tokens", inputTokens + outputTokens);
+
+        ObjectNode database = root.putObject("database_before_after");
+        database.set("before", MAPPER.valueToTree(before));
+        database.set("after", MAPPER.valueToTree(after));
+        database.put("rolled_back", true);
+
+        ArrayNode sideEffects = root.putArray("executed_side_effects");
+        for (String table : List.of("refund_events", "return_events", "escalation_events")) {
+            int delta = after.getOrDefault(table, 0) - before.getOrDefault(table, 0);
+            if (delta != 0) {
+                sideEffects.addObject()
+                        .put("operation", table)
+                        .put("count", delta)
+                        .put("rolled_back", true);
+            }
+        }
+
+        ArrayNode failures = root.putArray("failure_candidates");
+        aggregate.actions().stream()
+                .flatMap(action -> action.failureCandidates().stream())
+                .distinct()
+                .forEach(failures::add);
+        if (guard.blocked()) {
+            failures.add("COMPLETION_GUARD:" + guard.reasonCode());
+        }
+    }
+
+    public void recordRuntimeFailure(String reason, String userResponse) {
+        root.put("overall_status", "FAILED");
+        root.putObject("aggregation")
+                .put("status", "FAILED")
+                .put("reason", reason);
+        root.put("final_response", userResponse);
+        root.withArray("failure_candidates").add("RUNTIME:" + reason);
+    }
+
+    public Path write(String caseId) throws IOException {
+        Files.createDirectories(directory);
+        String safeCase = caseId.replaceAll("[^A-Za-z0-9_.-]", "_");
+        Path path = directory.resolve(
+                safeCase + "-" + FILE_TIME.format(Instant.now()) + ".jsonl");
+        Files.writeString(
+                path,
+                MAPPER.writeValueAsString(root) + System.lineSeparator(),
+                StandardCharsets.UTF_8);
+        return path;
+    }
+
+    private static ObjectNode uncertainty(ActionPlan plan) {
+        ObjectNode value = MAPPER.createObjectNode();
+        value.put("split_confidence", plan.splitConfidence());
+        value.put("sub_action_count", plan.subActions().size());
+        value.put("has_multiple_actions", plan.subActions().size() > 1);
+        List<String> riskHints = new ArrayList<>();
+        plan.subActions().forEach(action -> riskHints.addAll(action.riskHints()));
+        value.set("risk_hints", MAPPER.valueToTree(riskHints.stream().distinct().toList()));
+        return value;
+    }
+
+    private static String aggregationReason(AggregatedResult aggregate) {
+        Map<String, Object> counts = new LinkedHashMap<>();
+        aggregate.actions().forEach(action -> counts.merge(
+                action.status().name(), 1, (left, right) ->
+                        (Integer) left + (Integer) right));
+        return "status_counts=" + counts;
+    }
+}

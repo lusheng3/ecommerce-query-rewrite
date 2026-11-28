@@ -1,0 +1,137 @@
+{
+  "orders": [
+    {
+      "order_id": "order-a",
+      "customer_id": "account-a",
+      "customer_name": "Alice",
+      "order_status": "delivered",
+      "product_summary": "Wireless Mouse",
+      "paid_amount": "38.66",
+      "refunded_amount": "0.00",
+      "item_count": 1,
+      "delivered_at": "2026-11-01"
+    },
+    {
+      "order_id": "order-a2",
+      "customer_id": "account-a",
+      "customer_name": "Alice",
+      "order_status": "delivered",
+      "product_summary": "Mechanical Keyboard",
+      "paid_amount": "96.40",
+      "refunded_amount": "0.00",
+      "item_count": 1,
+      "delivered_at": "2026-11-10"
+    },
+    {
+      "order_id": "order-a3",
+      "customer_id": "account-a",
+      "customer_name": "Alice",
+      "order_status": "shipped",
+      "product_summary": "USB Headset",
+      "paid_amount": "20.00",
+      "refunded_amount": "0.00",
+      "item_count": 1,
+      "delivered_at": "2026-11-12"
+    },
+    {
+      "order_id": "order-a4",
+      "customer_id": "account-a",
+      "customer_name": "Alice",
+      "order_status": "delivered",
+      "product_summary": "USB Cable",
+      "paid_amount": "20.00",
+      "refunded_amount": "20.00",
+      "item_count": 1,
+      "delivered_at": "2026-10-20"
+    },
+    {
+      "order_id": "order-a5",
+      "customer_id": "account-a",
+      "customer_name": "Alice",
+      "order_status": "delivered",
+      "product_summary": "Travel Adapter",
+      "paid_amount": "49.00",
+      "refunded_amount": "0.00",
+      "item_count": 1,
+      "delivered_at": "2026-11-15"
+    },
+    {
+      "order_id": "order-b",
+      "customer_id": "account-b",
+      "customer_name": "Bob",
+      "order_status": "delivered",
+      "product_summary": "USB-C Hub",
+      "paid_amount": "50.00",
+      "refunded_amount": "0.00",
+      "item_count": 1,
+      "delivered_at": "2026-11-05"
+    }
+  ],
+  "logistics": [
+    {
+      "order_id": "order-a",
+      "carrier": "Demo Express",
+      "tracking_number": "DE-A-001",
+      "status": "delivered",
+      "last_event": "Delivered to the customer",
+      "estimated_delivery": "2026-11-01"
+    },
+    {
+      "order_id": "order-a2",
+      "carrier": "Demo Express",
+      "tracking_number": "DE-A2-001",
+      "status": "delivered",
+      "last_event": "Delivered to the customer",
+      "estimated_delivery": "2026-11-10"
+    },
+    {
+      "order_id": "order-a3",
+      "carrier": "Demo Express",
+      "tracking_number": "DE-A3-001",
+      "status": "in_transit",
+      "last_event": "Departed regional sorting center",
+      "estimated_delivery": "2026-12-02"
+    },
+    {
+      "order_id": "order-a4",
+      "carrier": "Demo Express",
+      "tracking_number": "DE-A4-001",
+      "status": "delivered",
+      "last_event": "Delivered to the customer",
+      "estimated_delivery": "2026-10-20"
+    },
+    {
+      "order_id": "order-a5",
+      "carrier": "Demo Express",
+      "tracking_number": "DE-A5-001",
+      "status": "delivered",
+      "last_event": "Delivered to the customer",
+      "estimated_delivery": "2026-11-15"
+    },
+    {
+      "order_id": "order-b",
+      "carrier": "Demo Express",
+      "tracking_number": "DE-B-001",
+      "status": "delivered",
+      "last_event": "Delivered to the customer",
+      "estimated_delivery": "2026-11-05"
+    }
+  ],
+  "policies": [
+    {
+      "topic": "return",
+      "content": "Returns are accepted within 90 days after delivery for unused items in original packaging.",
+      "source": "demo-policy-return-v1"
+    },
+    {
+      "topic": "refund",
+      "content": "Refunds are allowed for delivered orders when the requested amount does not exceed the remaining refundable amount.",
+      "source": "demo-policy-refund-v1"
+    },
+    {
+      "topic": "shipping",
+      "content": "Delivery estimates are informative and are not a guarantee of arrival time.",
+      "source": "demo-policy-shipping-v1"
+    }
+  ]
+}
