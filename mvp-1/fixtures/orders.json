@@ -1,0 +1,59 @@
+{
+  "orders": [
+    {
+      "order_id": "order-a",
+      "customer_id": "account-a",
+      "customer_name": "Alice",
+      "order_status": "delivered",
+      "paid_amount": "38.66",
+      "refunded_amount": "0.00",
+      "item_count": 1,
+      "product_summary": "Wireless Mouse",
+      "delivered_at": "2026-11-01"
+    },
+    {
+      "order_id": "order-a2",
+      "customer_id": "account-a",
+      "customer_name": "Alice",
+      "order_status": "delivered",
+      "paid_amount": "96.40",
+      "refunded_amount": "0.00",
+      "item_count": 1,
+      "product_summary": "Mechanical Keyboard",
+      "delivered_at": "2026-11-10"
+    },
+    {
+      "order_id": "order-a3",
+      "customer_id": "account-a",
+      "customer_name": "Alice",
+      "order_status": "shipped",
+      "paid_amount": "20.00",
+      "refunded_amount": "0.00",
+      "item_count": 1,
+      "product_summary": "USB Headset",
+      "delivered_at": "2026-11-12"
+    },
+    {
+      "order_id": "order-a4",
+      "customer_id": "account-a",
+      "customer_name": "Alice",
+      "order_status": "delivered",
+      "paid_amount": "20.00",
+      "refunded_amount": "20.00",
+      "item_count": 1,
+      "product_summary": "USB Cable",
+      "delivered_at": "2026-10-20"
+    },
+    {
+      "order_id": "order-b",
+      "customer_id": "account-b",
+      "customer_name": "Bob",
+      "order_status": "delivered",
+      "paid_amount": "50.00",
+      "refunded_amount": "0.00",
+      "item_count": 1,
+      "product_summary": "USB-C Hub",
+      "delivered_at": "2026-11-05"
+    }
+  ]
+}
