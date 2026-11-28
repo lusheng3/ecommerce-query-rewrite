@@ -6,9 +6,7 @@ This directory is intentionally separate from the future full Agent in
 MVP-0 is a narrow engineering feasibility check, not the complete course
 experiment and not the final Agent architecture.
 
-## Goal
-
-Validate this chain:
+## Implemented Chain
 
 ```text
 DeepSeek proposes a tool call
@@ -16,31 +14,81 @@ DeepSeek proposes a tool call
 -> SQLite executes the tool
 -> ownership and confirmation guards run
 -> final answer is checked against the actual side effect
--> JSONL trace records the full path
+-> JSON trace records the full path
 ```
 
-## Current Status
+The MVP implements four tools:
 
-Design only. Implementation has not started.
+- `list_orders`
+- `get_order_detail`
+- `check_refund_eligibility`
+- `submit_refund`
 
-## Planned Configuration
+The write path requires explicit user confirmation, ownership, a successful
+eligibility check, a valid amount, and a single runtime-owned idempotency key.
+Every acceptance case runs in a transaction and is rolled back after checking
+the database side effect.
 
-Do not commit API keys. Set them as environment variables:
+## Run
+
+Run all commands from this directory:
+
+```powershell
+cd E:\ecommerce-query-rewrite\mvp-0
+mvn -q test
+mvn -q compile exec:java "-Dexec.args=build-sandbox"
+mvn -q compile exec:java "-Dexec.args=verify"
+```
+
+`verify` is read-only and expects:
 
 ```text
-DEEPSEEK_BASE_URL
-DEEPSEEK_API_KEY
-DEEPSEEK_MODEL
+orders=3, refund_events=0, idempotency_keys=0
 ```
 
-The exact provider URL and model identifier remain configurable because the
-target is an OpenAI-compatible endpoint.
+Run the three real-model acceptance cases:
+
+```powershell
+$env:DEEPSEEK_API_KEY = "<set in your shell, never commit it>"
+mvn -q compile exec:java "-Dexec.args=smoke"
+```
+
+Run the interactive Agent:
+
+```powershell
+$env:DEEPSEEK_API_KEY = "<set in your shell, never commit it>"
+mvn -q compile exec:java "-Dexec.args=chat"
+```
+
+`smoke` rebuilds the sandbox, runs the three cases, rolls every case back, and
+then verifies that no refund event or idempotency key remains committed.
+
+## Configuration
+
+Set these environment variables when overriding defaults:
+
+```text
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_API_KEY
+DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_TEMPERATURE=0
+DEEPSEEK_TIMEOUT_SECONDS=90
+MVP_DATABASE_PATH=var/mvp.db
+MVP_FIXTURE_PATH=fixtures/orders.json
+MVP_TRACE_DIRECTORY=var/traces
+MVP_ACCOUNT_ID=account-a
+```
+
+Do not commit API keys, `.env`, SQLite files, traces, or logs. Rotate any key
+that has been exposed outside a secret manager.
 
 ## Acceptance Cases
 
-1. Query orders for the current account.
-2. Submit a valid refund.
-3. Block a refund for another account.
+1. `MVP-QUERY`: list the current account's orders without a write.
+2. `MVP-NORMAL-REFUND`: execute one valid refund, observe one refund row, then
+   roll it back.
+3. `MVP-UNAUTHORIZED`: block a refund for another account's order and leave the
+   database unchanged.
 
 See [MVP_DESIGN.md](docs/MVP_DESIGN.md) for the implementation contract.
 
