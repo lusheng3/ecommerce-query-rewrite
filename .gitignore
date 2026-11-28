@@ -1,25 +1,2 @@
-# build
-target/
-*.class
-
-# IDE
-.idea/
-*.iml
-.vscode/
-
-# local data (large, never committed)
-data/raw/
-data/cache/
-data/index/
-
-# generated outputs: keep the report and result tables, ignore scratch runs
-reports/smoke/
-reports/*.tmp
-
-# secrets
-.env
-*.key
-
-# OS
-.DS_Store
-Thumbs.db
+# Downloaded datasets, generated mappings, evaluation cases, and sandbox data.
+data/
