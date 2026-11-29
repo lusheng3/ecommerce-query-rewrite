@@ -48,6 +48,7 @@ public final class BoundedReActExecutor {
     private final double tau;
     private final UncertaintyEstimator uncertaintyEstimator;
     private final DecisionRouter decisionRouter;
+    private final boolean dualProposalSampling;
     private final DecisionParser parser = new DecisionParser();
 
     public BoundedReActExecutor(
@@ -63,7 +64,8 @@ public final class BoundedReActExecutor {
                 ExecutionMode.FULL_GUARD,
                 0.5,
                 new UncertaintyEstimator(),
-                new DecisionRouter());
+                new DecisionRouter(),
+                false);
     }
 
     public BoundedReActExecutor(
@@ -80,7 +82,8 @@ public final class BoundedReActExecutor {
                 mode,
                 0.5,
                 new UncertaintyEstimator(),
-                new DecisionRouter());
+                new DecisionRouter(),
+                false);
     }
 
     public BoundedReActExecutor(
@@ -92,6 +95,28 @@ public final class BoundedReActExecutor {
             double tau,
             UncertaintyEstimator uncertaintyEstimator,
             DecisionRouter decisionRouter) {
+        this(
+                llmClient,
+                tools,
+                policy,
+                completionGuard,
+                mode,
+                tau,
+                uncertaintyEstimator,
+                decisionRouter,
+                false);
+    }
+
+    public BoundedReActExecutor(
+            LlmClient llmClient,
+            ToolRegistry tools,
+            PolicyEngine policy,
+            CompletionGuard completionGuard,
+            ExecutionMode mode,
+            double tau,
+            UncertaintyEstimator uncertaintyEstimator,
+            DecisionRouter decisionRouter,
+            boolean dualProposalSampling) {
         if (tau < 0.0 || tau > 1.0) {
             throw new IllegalArgumentException(
                     "Uncertainty threshold must be in [0, 1]");
@@ -104,6 +129,7 @@ public final class BoundedReActExecutor {
         this.tau = tau;
         this.uncertaintyEstimator = Objects.requireNonNull(uncertaintyEstimator);
         this.decisionRouter = Objects.requireNonNull(decisionRouter);
+        this.dualProposalSampling = dualProposalSampling;
     }
 
     public ActionExecution execute(ActionSession session, ExecutionBudget budget) {
@@ -307,6 +333,47 @@ public final class BoundedReActExecutor {
             AgentDecision.Final modelFinal = (AgentDecision.Final) decision;
             modelTurns.add(modelTurn(modelCalls, response, "final", null));
             session.recordDecisionObservation(modelFinal.decision());
+            List<String> candidateDecisions = new ArrayList<>();
+            candidateDecisions.add(modelFinal.decision().name());
+
+            if (dualProposalSampling && budget.consumeModelCall()) {
+                modelCalls++;
+                List<ChatMessage> independentContext = new ArrayList<>(messages);
+                independentContext.add(ChatMessage.user(
+                        "Provide an independent final proposal for the same "
+                                + "action_id using only the evidence above. "
+                                + "Do not assume or reuse a previous proposal. "
+                                + "Return only one final JSON object and do not "
+                                + "call a tool in this sampling step."));
+                try {
+                    LlmResponse secondResponse =
+                            llmClient.chat(List.copyOf(independentContext));
+                    inputTokens += secondResponse.inputTokens();
+                    outputTokens += secondResponse.outputTokens();
+                    AgentDecision second = parser.parse(secondResponse.content());
+                    if (second instanceof AgentDecision.Final secondFinal
+                            && secondFinal.actionId().equals(
+                            session.subAction().actionId())) {
+                        session.recordDecisionObservation(secondFinal.decision());
+                        candidateDecisions.add(secondFinal.decision().name());
+                        modelTurns.add(modelTurn(
+                                modelCalls,
+                                secondResponse,
+                                "final_disagreement_sample",
+                                null));
+                    } else {
+                        modelTurns.add(modelTurn(
+                                modelCalls,
+                                secondResponse,
+                                "invalid_disagreement_sample",
+                                "not a valid final proposal for this action_id"));
+                    }
+                } catch (Exception exception) {
+                    failures.add(
+                            "DISAGREEMENT_SAMPLE_FAILED:"
+                                    + exception.getMessage());
+                }
+            }
 
             // Preserve the historical FULL_GUARD loop. The research modes let
             // the router make the final evidence decision and keep the model's
@@ -382,6 +449,7 @@ public final class BoundedReActExecutor {
                     assessment.score(),
                     route.tau(),
                     assessment.signals().values(),
+                    candidateDecisions,
                     assessment.signals().activeSignals(),
                     assessment.signals().unavailableSignals(),
                     route.hardConstraintCodes(),

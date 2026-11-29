@@ -13,7 +13,8 @@ public record AgentConfig(
         Path fixturePath,
         Path traceDirectory,
         String defaultAccountId,
-        double uncertaintyThreshold) {
+        double uncertaintyThreshold,
+        boolean dualProposalSampling) {
 
     public AgentConfig {
         if (uncertaintyThreshold < 0.0 || uncertaintyThreshold > 1.0) {
@@ -42,7 +43,33 @@ public record AgentConfig(
                 fixturePath,
                 traceDirectory,
                 defaultAccountId,
-                0.5);
+                0.5,
+                false);
+    }
+
+    public AgentConfig(
+            String baseUrl,
+            String apiKey,
+            String model,
+            double temperature,
+            Duration timeout,
+            Path databasePath,
+            Path fixturePath,
+            Path traceDirectory,
+            String defaultAccountId,
+            double uncertaintyThreshold) {
+        this(
+                baseUrl,
+                apiKey,
+                model,
+                temperature,
+                timeout,
+                databasePath,
+                fixturePath,
+                traceDirectory,
+                defaultAccountId,
+                uncertaintyThreshold,
+                false);
     }
 
     public static AgentConfig fromEnvironment() {
@@ -59,7 +86,10 @@ public record AgentConfig(
                 env("AGENT_ACCOUNT_ID", "account-a"),
                 Double.parseDouble(env(
                         "AGENT_UNCERTAINTY_THRESHOLD",
-                        "0.5")));
+                        "0.5")),
+                Boolean.parseBoolean(env(
+                        "AGENT_DUAL_PROPOSAL_SAMPLING",
+                        "false")));
     }
 
     public AgentConfig requireApiKey() {

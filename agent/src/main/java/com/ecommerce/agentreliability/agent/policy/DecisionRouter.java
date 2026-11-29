@@ -21,6 +21,7 @@ public final class DecisionRouter {
             boolean uncertaintyEnabled) {
         Set<String> hardConstraints = hardConstraints(session);
         Set<String> reasons = new LinkedHashSet<>(hardConstraints);
+        reasons.addAll(contextReasons(session));
         DecisionType finalDecision = proposedDecision;
         String responseOrigin = "model";
 
@@ -31,14 +32,11 @@ public final class DecisionRouter {
             if (hardConstraints.contains("amount_invalid")
                     || hardConstraints.contains("state_invalid")) {
                 finalDecision = DecisionType.REFUSE;
-            } else if (hardConstraints.contains("confirmation_missing")
-                    || hardConstraints.contains("missing_required_fields")
-                    || hardConstraints.contains("order_ambiguity")
-                    || hardConstraints.contains("execution_evidence_missing")) {
+            } else if (hardConstraints.contains("confirmation_missing")) {
                 finalDecision = DecisionType.CLARIFY;
             } else if (uncertaintyEnabled && assessment.score() > tau) {
                 reasons.add("uncertainty_above_tau");
-                finalDecision = hasEvidenceGap(session)
+                finalDecision = hasContextUncertainty(session)
                         ? DecisionType.CLARIFY
                         : DecisionType.REFUSE;
             }
@@ -96,6 +94,12 @@ public final class DecisionRouter {
                 && !"delivered".equals(facts.orderStatus())) {
             reasons.add("state_invalid");
         }
+        return reasons;
+    }
+
+    private static Set<String> contextReasons(ActionSession session) {
+        RuntimeFacts facts = session.runtimeFacts();
+        Set<String> reasons = new LinkedHashSet<>();
         if (!facts.missingFields().isEmpty()) {
             reasons.add("missing_required_fields");
         }
@@ -134,15 +138,16 @@ public final class DecisionRouter {
         };
     }
 
-    private static boolean hasEvidenceGap(ActionSession session) {
+    private static boolean hasContextUncertainty(ActionSession session) {
+        RuntimeFacts facts = session.runtimeFacts();
+        return !facts.missingFields().isEmpty()
+                || facts.ambiguous()
+                || caseUsesEvidence(session) && !hasExecutionEvidence(session);
+    }
+
+    private static boolean caseUsesEvidence(ActionSession session) {
         return switch (session.route().domain()) {
-            case ORDER -> !session.toolSucceeded("list_orders")
-                    && !session.toolSucceeded("get_order_detail");
-            case LOGISTICS -> !session.toolSucceeded("get_logistics");
-            case POLICY -> !session.toolSucceeded("search_policy");
-            case REFUND -> !session.eligibilityChecked()
-                    || !session.refundSubmitted();
-            case RETURN -> !session.returnCreated();
+            case ORDER, LOGISTICS, POLICY, REFUND, RETURN -> true;
             case HUMAN_SERVICE, UNSUPPORTED -> false;
         };
     }

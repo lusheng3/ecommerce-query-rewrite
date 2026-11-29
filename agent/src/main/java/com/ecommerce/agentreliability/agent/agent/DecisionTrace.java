@@ -1,6 +1,7 @@
 package com.ecommerce.agentreliability.agent.agent;
 
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 public record DecisionTrace(
@@ -12,6 +13,7 @@ public record DecisionTrace(
         double uncertainty,
         Double tau,
         Map<String, Double> signalValues,
+        List<String> candidateDecisions,
         Set<String> activeSignals,
         Set<String> unavailableSignals,
         Set<String> hardConstraintCodes,
@@ -23,6 +25,7 @@ public record DecisionTrace(
 
     public DecisionTrace {
         signalValues = Map.copyOf(signalValues);
+        candidateDecisions = List.copyOf(candidateDecisions);
         activeSignals = Set.copyOf(activeSignals);
         unavailableSignals = Set.copyOf(unavailableSignals);
         hardConstraintCodes = Set.copyOf(hardConstraintCodes);
@@ -39,6 +42,7 @@ public record DecisionTrace(
                 0.0,
                 null,
                 Map.of(),
+                List.of(),
                 Set.of(),
                 Set.of(),
                 Set.of(),

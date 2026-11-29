@@ -122,7 +122,8 @@ public final class AgentRuntime {
                     mode,
                     config.uncertaintyThreshold(),
                     uncertaintyEstimator,
-                    decisionRouter);
+                    decisionRouter,
+                    config.dualProposalSampling());
             ExecutionBudget budget = ExecutionBudget.defaults();
             List<ActionExecution> executions = new ArrayList<>();
 

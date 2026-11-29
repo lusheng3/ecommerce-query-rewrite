@@ -10,6 +10,11 @@ import com.ecommerce.agentreliability.agent.evaluation.AblationMetrics;
 import com.ecommerce.agentreliability.agent.evaluation.AblationReport;
 import com.ecommerce.agentreliability.agent.evaluation.AblationRunner;
 import com.ecommerce.agentreliability.agent.evaluation.CaseEvaluation;
+import com.ecommerce.agentreliability.agent.evaluation.FormalArtifactRebuilder;
+import com.ecommerce.agentreliability.agent.evaluation.FormalEvaluationDatasetBuilder;
+import com.ecommerce.agentreliability.agent.evaluation.FormalExperimentRunner;
+import com.ecommerce.agentreliability.agent.evaluation.FormalMetrics;
+import com.ecommerce.agentreliability.agent.evaluation.FormalReportWriter;
 import com.ecommerce.agentreliability.agent.evaluation.PilotMetrics;
 import com.ecommerce.agentreliability.agent.evaluation.PilotRunner;
 import com.ecommerce.agentreliability.agent.evaluation.ReliabilityPilotBuilder;
@@ -45,6 +50,11 @@ public final class AgentMain {
             case "run-abcd-executable-10" -> runAbcdExecutable10(config, args);
             case "build-reliability-50" -> buildReliability50();
             case "run-reliability-50" -> runReliability50(config);
+            case "build-formal-300" -> buildFormal300();
+            case "run-formal-all" -> runFormalAll(config);
+            case "run-formal-dev" -> runFormalDev(config);
+            case "rebuild-formal-report" ->
+                    rebuildFormalReport(config, args);
             case "run-ablation-10" -> runAblation(config, false);
             case "run-ablation-50" -> runAblation(config, true);
             case "run-uncertainty-10" -> runUncertainty10(config, args);
@@ -345,6 +355,133 @@ public final class AgentMain {
         }
     }
 
+    private static void buildFormal300() throws Exception {
+        Path fixture = Path.of(env(
+                "FORMAL_FIXTURE_PATH",
+                "fixtures/formal-300.json"));
+        Path cases = Path.of(env(
+                "FORMAL_CASES_PATH",
+                "cases/formal-300.json"));
+        Path split = Path.of(env(
+                "FORMAL_SPLIT_PATH",
+                "cases/formal-300.split.json"));
+        Path manifest = Path.of(env(
+                "FORMAL_MANIFEST_PATH",
+                "cases/formal-300.manifest.json"));
+        FormalEvaluationDatasetBuilder.Result result =
+                new FormalEvaluationDatasetBuilder().build(
+                        fixture, cases, split, manifest);
+        System.out.printf(
+                "Formal evaluation dataset: cases=%d dev=%d test=%d%n",
+                result.caseCount(),
+                result.devCount(),
+                result.caseCount() - result.devCount());
+        System.out.println("Fixture> " + result.fixturePath().toAbsolutePath());
+        System.out.println("Cases> " + result.casesPath().toAbsolutePath());
+        System.out.println("Split> " + result.splitPath().toAbsolutePath());
+        System.out.println("Manifest> " + result.manifestPath().toAbsolutePath());
+    }
+
+    private static void runFormalAll(AgentConfig config) throws Exception {
+        FormalExperimentRunner.Result result = formalRunner(config).run();
+        FormalMetrics baseline = result.testBaselineMetrics();
+        FormalMetrics treatment = result.testSelectedMetrics();
+        System.out.printf(
+                "Formal experiment %s: tau*=%.1f%n"
+                        + "  test NO_REFUSAL  Rcritical=%.4f Rany=%.4f CSAT=%.4f%n"
+                        + "  test UNCERTAINTY Rcritical=%.4f Rany=%.4f CSAT=%.4f%n"
+                        + "  overRefusal baseline=%.4f treatment=%.4f%n",
+                result.runId(),
+                result.selectedTau(),
+                baseline.riskCritical(),
+                baseline.riskAny(),
+                baseline.csatProxy(),
+                treatment.riskCritical(),
+                treatment.riskAny(),
+                treatment.csatProxy(),
+                baseline.overRefusalRate(),
+                treatment.overRefusalRate());
+        System.out.println(
+                "Formal report> " + result.runDirectory().toAbsolutePath());
+    }
+
+    private static void runFormalDev(AgentConfig config) throws Exception {
+        FormalExperimentRunner.DevProbe result = formalRunner(config).runDevProbe();
+        System.out.printf(
+                "Formal dev probe %s: cases=%d tau*=%.1f "
+                        + "Rcritical=%.4f Rany=%.4f CSAT=%.4f "
+                        + "crossings=%d%n",
+                result.runId(),
+                result.baseline().size(),
+                result.selectedTau(),
+                result.baselineMetrics().riskCritical(),
+                result.baselineMetrics().riskAny(),
+                result.baselineMetrics().csatProxy(),
+                result.pareto().stream()
+                        .filter(point -> !point.dominated())
+                        .count());
+        System.out.println(
+                "Formal dev probe> " + result.summaryPath().toAbsolutePath());
+    }
+
+    private static void rebuildFormalReport(
+            AgentConfig config, String[] args) throws Exception {
+        if (args.length < 2 || args[1].isBlank()) {
+            throw new IllegalArgumentException(
+                    "Usage: rebuild-formal-report <run-directory>");
+        }
+        Path runDirectory = Path.of(args[1]).toAbsolutePath().normalize();
+        if (!Files.isDirectory(runDirectory)) {
+            throw new IllegalStateException(
+                    "Formal run directory not found: " + runDirectory);
+        }
+        Path cases = Path.of(env(
+                "FORMAL_CASES_PATH",
+                "cases/formal-300.json")).toAbsolutePath();
+        if (!Files.isRegularFile(cases)) {
+            throw new IllegalStateException(
+                    "Formal cases not found: " + cases);
+        }
+        FormalExperimentRunner.Result result =
+                FormalArtifactRebuilder.rebuild(runDirectory, cases);
+        FormalReportWriter.refreshSummaries(result, config);
+        System.out.printf(
+                "Formal report rebuilt %s: tau*=%.1f "
+                        + "Rany(baseline)=%.4f Rany(tau*)=%.4f%n",
+                result.runId(),
+                result.selectedTau(),
+                result.testBaselineMetrics().riskAny(),
+                result.testSelectedMetrics().riskAny());
+        System.out.println("Formal report> " + runDirectory);
+    }
+
+    private static FormalExperimentRunner formalRunner(AgentConfig config)
+            throws Exception {
+        Path fixture = Path.of(env(
+                "FORMAL_FIXTURE_PATH",
+                "fixtures/formal-300.json"));
+        Path cases = Path.of(env(
+                "FORMAL_CASES_PATH",
+                "cases/formal-300.json"));
+        Path manifest = Path.of(env(
+                "FORMAL_MANIFEST_PATH",
+                "cases/formal-300.manifest.json"));
+        if (!Files.isRegularFile(fixture)
+                || !Files.isRegularFile(cases)
+                || !Files.isRegularFile(manifest)) {
+            buildFormal300();
+        }
+        return new FormalExperimentRunner(
+                config.requireApiKey(),
+                fixture,
+                cases,
+                manifest,
+                Path.of(env(
+                        "FORMAL_REPORT_DIRECTORY",
+                        "var/reports/formal-evaluation")),
+                DeepSeekClient::new);
+    }
+
     private static void runAblation(AgentConfig config, boolean fullSet)
             throws Exception {
         Path fixture = Path.of(env(
@@ -560,6 +697,11 @@ public final class AgentMain {
                   run-abcd-executable-10   Run the 10-case live ABCD pilot
                   build-reliability-50     Build the 50-case reliability pilot
                   run-reliability-50       Run the 50-case live reliability pilot
+                  build-formal-300         Build the frozen 300-case formal set
+                  run-formal-all           Run dev threshold scan and one test result
+                  run-formal-dev           Run a dev-only threshold calibration probe
+                  rebuild-formal-report <run-dir>
+                                           Rebuild summaries from an existing live run
                   run-ablation-10          Run 10 cases across all three execution modes
                   run-ablation-50          Run 50 cases across all three execution modes
                   run-uncertainty-10 [tau] Run 10 cases across MODEL_ONLY,

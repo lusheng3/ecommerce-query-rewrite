@@ -86,7 +86,8 @@ public final class AblationRunner {
                     fixturePath,
                     modeDirectory.resolve("traces"),
                     baseConfig.defaultAccountId(),
-                    tau);
+                    tau,
+                    baseConfig.dualProposalSampling());
 
             try (SandboxRepository repository =
                          new SandboxRepository(database.toString())) {

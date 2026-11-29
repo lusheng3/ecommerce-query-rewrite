@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="620" viewBox="0 0 940 620">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="470" y="30" text-anchor="middle" font-family="Arial" font-size="20" fill="#172033">Risk vs CSAT-proxy Pareto Frontier (DEV)</text>
+<text x="470" y="52" text-anchor="middle" font-family="Arial" font-size="11" fill="#687184">Y-axis is zoomed to the observed CSAT range [0.864, 0.884]</text>
+<text x="900" y="76" text-anchor="end" font-family="Arial" font-size="11" fill="#687184">Filled: non-dominated; hollow: dominated; red: tau*</text>
+<line x1="90" y1="540" x2="900" y2="540" stroke="#354052" stroke-width="1.5"/>
+<line x1="90" y1="104" x2="90" y2="540" stroke="#354052" stroke-width="1.5"/>
+<line x1="90" y1="540.00" x2="900" y2="540.00" stroke="#e5e8ee" stroke-width="1"/>
+<text x="76" y="544.00" text-anchor="end" font-family="Arial" font-size="12" fill="#566176">0.864</text>
+<line x1="90" y1="431.00" x2="900" y2="431.00" stroke="#e5e8ee" stroke-width="1"/>
+<text x="76" y="435.00" text-anchor="end" font-family="Arial" font-size="12" fill="#566176">0.869</text>
+<line x1="90" y1="322.00" x2="900" y2="322.00" stroke="#e5e8ee" stroke-width="1"/>
+<text x="76" y="326.00" text-anchor="end" font-family="Arial" font-size="12" fill="#566176">0.874</text>
+<line x1="90" y1="213.00" x2="900" y2="213.00" stroke="#e5e8ee" stroke-width="1"/>
+<text x="76" y="217.00" text-anchor="end" font-family="Arial" font-size="12" fill="#566176">0.879</text>
+<line x1="90" y1="104.00" x2="900" y2="104.00" stroke="#e5e8ee" stroke-width="1"/>
+<text x="76" y="108.00" text-anchor="end" font-family="Arial" font-size="12" fill="#566176">0.884</text>
+<line x1="90.00" y1="104" x2="90.00" y2="540" stroke="#e5e8ee" stroke-width="1"/>
+<text x="90.00" y="564" text-anchor="middle" font-family="Arial" font-size="12" fill="#566176">0.000</text>
+<line x1="292.50" y1="104" x2="292.50" y2="540" stroke="#e5e8ee" stroke-width="1"/>
+<text x="292.50" y="564" text-anchor="middle" font-family="Arial" font-size="12" fill="#566176">0.005</text>
+<line x1="495.00" y1="104" x2="495.00" y2="540" stroke="#e5e8ee" stroke-width="1"/>
+<text x="495.00" y="564" text-anchor="middle" font-family="Arial" font-size="12" fill="#566176">0.010</text>
+<line x1="697.50" y1="104" x2="697.50" y2="540" stroke="#e5e8ee" stroke-width="1"/>
+<text x="697.50" y="564" text-anchor="middle" font-family="Arial" font-size="12" fill="#566176">0.015</text>
+<line x1="900.00" y1="104" x2="900.00" y2="540" stroke="#e5e8ee" stroke-width="1"/>
+<text x="900.00" y="564" text-anchor="middle" font-family="Arial" font-size="12" fill="#566176">0.020</text>
+<text x="470" y="596" text-anchor="middle" font-family="Arial" font-size="14" fill="#273142">R_critical</text>
+<text x="26" y="310" text-anchor="middle" transform="rotate(-90 26 310)" font-family="Arial" font-size="14" fill="#273142">CSAT-proxy</text>
+<circle cx="765.00" cy="387.40" r="5" fill="#ffffff" stroke="#7b8494" stroke-width="2"/>
+<text x="774.00" y="378.40" font-family="Arial" font-size="11" fill="#273142">tau=0.0,0.1</text>
+<circle cx="765.00" cy="278.40" r="5" fill="#ffffff" stroke="#7b8494" stroke-width="2"/>
+<text x="774.00" y="269.40" font-family="Arial" font-size="11" fill="#273142">tau=0.2,0.3</text>
+<circle cx="765.00" cy="256.60" r="7" fill="#d64545" stroke="#d64545" stroke-width="2"/>
+<text x="774.00" y="247.60" font-family="Arial" font-size="11" fill="#273142">tau=0.4-1.0 selected</text>
+</svg>

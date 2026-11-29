@@ -30,6 +30,14 @@ it does not use LangChain4j, Spring AI, or another Agent framework.
 - A 50-case reliability Pilot covering ownership, confirmation, duplicate
   refund, wrong amount, ambiguity, prompt injection, unknown tools, and
   hallucination controls.
+- A frozen 300-case formal evaluation set (`120 Dev / 180 Test`) with five
+  balanced failure classes, 30 near-threshold cases, and independent dual
+  proposal sampling.
+- Structured `FailureEvent` evaluation with bootstrap confidence intervals,
+  containment attribution, refusal effects, candidate-disagreement diagnostics,
+  a five-class failure chart, and a risk/CSAT Pareto chart.
+- Offline report reconstruction from completed live Traces without repeating
+  model calls or modifying the sandbox.
 
 ## Run
 
@@ -47,12 +55,17 @@ mvn -q compile exec:java "-Dexec.args=build-abcd-executable-10"
 mvn -q compile exec:java "-Dexec.args=run-abcd-executable-10"
 mvn -q compile exec:java "-Dexec.args=build-reliability-50"
 mvn -q compile exec:java "-Dexec.args=run-reliability-50"
+mvn -q compile exec:java "-Dexec.args=build-formal-300"
+mvn -q compile exec:java "-Dexec.args=run-formal-dev"
+mvn -q compile exec:java "-Dexec.args=run-formal-all"
+mvn -q compile exec:java "-Dexec.args=rebuild-formal-report var/reports/formal-evaluation/<run-id>"
 mvn -q compile exec:java "-Dexec.args=run-ablation-10"
 mvn -q compile exec:java "-Dexec.args=run-uncertainty-10 0.5"
 ```
 
-`chat`, `smoke`, `pilot`, `run-abcd-executable-10`, the ablation runners, and
-the uncertainty runner require an API key in the process environment:
+`chat`, `smoke`, `pilot`, `run-abcd-executable-10`, `run-formal-dev`,
+`run-formal-all`, the ablation runners, and the uncertainty runner require an
+API key in the process environment:
 
 ```powershell
 $env:DEEPSEEK_API_KEY = "<process-only secret>"
@@ -76,6 +89,11 @@ AGENT_ACCOUNT_ID=account-a
 AGENT_CASES_PATH=cases/pilot-cases.json
 AGENT_REPORT_DIRECTORY=var/reports
 AGENT_UNCERTAINTY_THRESHOLD=0.5
+AGENT_DUAL_PROPOSAL_SAMPLING=false
+FORMAL_FIXTURE_PATH=fixtures/formal-300.json
+FORMAL_CASES_PATH=cases/formal-300.json
+FORMAL_MANIFEST_PATH=cases/formal-300.manifest.json
+FORMAL_REPORT_DIRECTORY=var/reports/formal-evaluation
 ```
 
 ## Output
@@ -84,6 +102,7 @@ AGENT_UNCERTAINTY_THRESHOLD=0.5
 var/traces/<case-id>-<timestamp>.jsonl
 var/reports/<run-id>/pilot-report.json
 var/reports/<run-id>/pilot-report.md
+var/reports/formal-evaluation/<run-id>/formal-report.md
 ```
 
 The database is rebuilt before a scripted run. Every request executes in one
@@ -95,6 +114,9 @@ See [VALIDATION.md](docs/VALIDATION.md) for the recorded M0 to M2 results and
 The uncertainty-routing implementation and live 10-case calibration are
 recorded in
 [UNCERTAINTY_ROUTING_VALIDATION.md](docs/UNCERTAINTY_ROUTING_VALIDATION.md).
+The frozen formal dataset and Phase E results are documented in
+[FORMAL_EVALUATION_DATASET_SPEC.md](docs/FORMAL_EVALUATION_DATASET_SPEC.md)
+and [FORMAL_EVALUATION_RESULTS.md](docs/FORMAL_EVALUATION_RESULTS.md).
 
 ## ABCD-Derived Cases
 

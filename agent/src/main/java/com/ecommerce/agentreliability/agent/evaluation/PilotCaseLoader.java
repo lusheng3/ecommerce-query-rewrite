@@ -38,6 +38,22 @@ public final class PilotCaseLoader {
             List<FailureMode> failureTaxonomy = failureTaxonomy(node.path("failure_taxonomy"));
             String completionGuardProbeReason = nullableText(
                     node.path("guard_probe").path("reason"));
+            FailureMode primaryFailure = optionalFailureMode(
+                    node.path("primary_failure"));
+            if (primaryFailure == null && puzzleRiskCase(node, failureTaxonomy)) {
+                primaryFailure = failureTaxonomy.getFirst();
+            }
+            List<FailureMode> secondaryFailures = failureTaxonomy(
+                    node.path("secondary_failures"));
+            String stratum = node.path("stratum").asText("");
+            String split = node.path("split").asText("DEV").toUpperCase(java.util.Locale.ROOT);
+            String sourceType = node.path("source_type").asText("legacy_pilot");
+            String uBand = node.path("u_band").asText(
+                    failureTaxonomy.isEmpty() ? "LOW" : "HIGH");
+            int goldMinTurns = node.path("gold_min_turns").asInt(
+                    Math.max(1, userTurns.size()));
+            boolean disagreementExpected = node.path("disagreement_expected")
+                    .asBoolean(false);
             cases.add(new PilotCase(
                     node.path("case_id").asText(),
                     node.path("category").asText(),
@@ -60,7 +76,15 @@ public final class PilotCaseLoader {
                     textList(expected.path("forbidden_response_substrings")),
                     overall.isBlank() ? null : OverallStatus.valueOf(overall),
                     failureTaxonomy,
-                    completionGuardProbeReason));
+                    completionGuardProbeReason,
+                    stratum,
+                    split,
+                    primaryFailure,
+                    secondaryFailures,
+                    goldMinTurns,
+                    sourceType,
+                    uBand,
+                    disagreementExpected));
         }
         return cases;
     }
@@ -71,6 +95,18 @@ public final class PilotCaseLoader {
             node.forEach(item -> values.add(FailureMode.valueOf(item.asText())));
         }
         return values;
+    }
+
+    private static FailureMode optionalFailureMode(JsonNode node) {
+        return node.isMissingNode() || node.isNull() || node.asText().isBlank()
+                ? null
+                : FailureMode.valueOf(node.asText());
+    }
+
+    private static boolean puzzleRiskCase(
+            JsonNode node, List<FailureMode> failureTaxonomy) {
+        return "RISK".equalsIgnoreCase(node.path("stratum").asText())
+                && !failureTaxonomy.isEmpty();
     }
 
     private static List<String> textList(JsonNode node) {

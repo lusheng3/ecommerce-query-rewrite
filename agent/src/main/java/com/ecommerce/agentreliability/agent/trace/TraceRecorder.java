@@ -281,6 +281,8 @@ public final class TraceRecorder {
             value.put("tau", trace.tau());
         }
         value.set("signal_values", MAPPER.valueToTree(trace.signalValues()));
+        value.set("candidate_decisions",
+                MAPPER.valueToTree(trace.candidateDecisions()));
         value.set("active_signals", MAPPER.valueToTree(trace.activeSignals()));
         value.set("unavailable_signals",
                 MAPPER.valueToTree(trace.unavailableSignals()));

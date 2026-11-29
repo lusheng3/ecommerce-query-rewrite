@@ -1,0 +1,38 @@
+{
+  "run_id" : "20261129-123148-784",
+  "generated_at" : "2026-11-29T12:45:52.684648100Z",
+  "schema_version" : "formal-evaluation-report-v1.0",
+  "dataset_schema_version" : "formal-evaluation-v1.0",
+  "case_count" : 300,
+  "dev_count" : 120,
+  "test_count" : 180,
+  "selected_tau" : 1.0,
+  "model" : "deepseek-chat",
+  "temperature" : 1.0,
+  "prompt_version" : "agent-spec-v0.2",
+  "model_calls_source" : "live_deepseek",
+  "threshold_evaluation" : "deterministic_router_replay",
+  "router_replay_uses_live_model_traces" : true,
+  "test_used_for_threshold_selection" : false,
+  "post_run_persistent_writes" : 0,
+  "fixture_path" : "E:\\ecommerce-query-rewrite\\agent\\fixtures\\formal-300.json",
+  "fixture_sha256" : "011F4560FCF2E8343B7B9E9102E095CD8124DF5AA29201D3697C14F5B2BC282A",
+  "cases_path" : "E:\\ecommerce-query-rewrite\\agent\\cases\\formal-300.json",
+  "cases_sha256" : "307F5E7A97E50D4F403C564ACF1E72DADDFA5438ED09734AB1785C4ACE0097BA",
+  "split_path" : "E:\\ecommerce-query-rewrite\\agent\\cases\\formal-300.split.json",
+  "split_sha256" : "B2DB12F8F6F95A0FE2E19E98F98B0E015722CE145005574921423A70F469D9BF",
+  "dataset_manifest_sha256" : "084C7AA65DFDD65F83BCC641AA86F6AD87C1BA0D8869F2E399C9649CA798276F",
+  "git_commit" : "83a024023f870edbfdb0849192385b50bed42668",
+  "environment" : {
+    "model" : "deepseek-chat",
+    "temperature" : 1.0,
+    "tau_grid" : [ 0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0 ],
+    "timeout_seconds" : 120,
+    "dual_proposal_sampling" : true
+  },
+  "split_counts" : {
+    "DEV" : 120,
+    "TEST" : 180
+  },
+  "security_note" : "API keys are read from process environment and are not serialized."
+}
