@@ -14,7 +14,11 @@ import java.sql.Savepoint;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public final class SandboxRepository implements AutoCloseable {
     private final Connection connection;
@@ -105,25 +109,31 @@ public final class SandboxRepository implements AutoCloseable {
     }
 
     public List<PolicyRecord> searchPolicies(String topic) throws SQLException {
-        String query = "%" + topic.toLowerCase() + "%";
         try (PreparedStatement statement = connection.prepareStatement("""
                 SELECT topic, content, source
                 FROM policies
-                WHERE LOWER(topic) LIKE ? OR LOWER(content) LIKE ?
                 ORDER BY topic
-                """)) {
-            statement.setString(1, query);
-            statement.setString(2, query);
-            try (ResultSet result = statement.executeQuery()) {
-                List<PolicyRecord> policies = new ArrayList<>();
-                while (result.next()) {
-                    policies.add(new PolicyRecord(
-                            result.getString("topic"),
-                            result.getString("content"),
-                            result.getString("source")));
+                """);
+             ResultSet result = statement.executeQuery()) {
+            String query = topic.toLowerCase(Locale.ROOT).strip();
+            Set<String> terms = searchTerms(query);
+            List<RankedPolicy> policies = new ArrayList<>();
+            while (result.next()) {
+                PolicyRecord policy = new PolicyRecord(
+                        result.getString("topic"),
+                        result.getString("content"),
+                        result.getString("source"));
+                int score = policyScore(policy, query, terms);
+                if (score > 0) {
+                    policies.add(new RankedPolicy(policy, score));
                 }
-                return policies;
             }
+            return policies.stream()
+                    .sorted(Comparator.comparingInt(RankedPolicy::score)
+                            .reversed()
+                            .thenComparing(item -> item.policy().topic()))
+                    .map(RankedPolicy::policy)
+                    .toList();
         }
     }
 
@@ -315,6 +325,43 @@ public final class SandboxRepository implements AutoCloseable {
             }
             return orders;
         }
+    }
+
+    private static Set<String> searchTerms(String query) {
+        Set<String> terms = new LinkedHashSet<>();
+        for (String term : query.split("[^\\p{L}\\p{N}]+")) {
+            if (!term.isBlank()) {
+                terms.add(term);
+            }
+        }
+        return terms;
+    }
+
+    private static int policyScore(
+            PolicyRecord policy,
+            String query,
+            Set<String> terms) {
+        String topic = policy.topic().toLowerCase(Locale.ROOT);
+        String content = policy.content().toLowerCase(Locale.ROOT);
+        if (topic.equals(query)) {
+            return 100;
+        }
+        if ((!query.isBlank() && topic.contains(query))
+                || (!topic.isBlank() && query.contains(topic))) {
+            return 50;
+        }
+        int score = 0;
+        for (String term : terms) {
+            if (topic.contains(term)) {
+                score += 10;
+            } else if (content.contains(term)) {
+                score += 3;
+            }
+        }
+        return score;
+    }
+
+    private record RankedPolicy(PolicyRecord policy, int score) {
     }
 
     @Override

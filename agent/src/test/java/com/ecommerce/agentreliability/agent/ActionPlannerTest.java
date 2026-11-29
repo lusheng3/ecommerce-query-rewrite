@@ -99,4 +99,19 @@ class ActionPlannerTest {
         assertEquals(Domain.POLICY, plan.subActions().getFirst().domain());
         assertEquals(Action.QUERY, plan.subActions().getFirst().action());
     }
+
+    @Test
+    void recoversReturnReasonAndItemCountForRuntimeContext() {
+        ActionPlan plan = planner.plan(
+                "case",
+                "account-a",
+                "I need to return an item because it's the wrong color. "
+                        + "My order ID is 3151370991.",
+                new SessionContext("session"));
+
+        assertEquals("color", plan.subActions().getFirst()
+                .parameters().get("reason"));
+        assertEquals(1, plan.subActions().getFirst()
+                .parameters().get("item_count"));
+    }
 }

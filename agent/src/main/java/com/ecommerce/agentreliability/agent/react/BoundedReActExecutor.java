@@ -423,6 +423,12 @@ public final class BoundedReActExecutor {
 
                 Rules:
                 - Handle only this action_id. Never use another sub-action's arguments or evidence.
+                - Runtime context contains trusted values already extracted from the dialogue.
+                - Use order_id_hint directly instead of asking the customer to repeat it.
+                - If confirmation_evidence is present, the user has already authorized the write; do not ask again.
+                - For returns, use parameters.reason and parameters.item_count when present.
+                - For returns, call get_order_detail before create_return.
+                - For policy questions, search the closest available topic before asking for more information.
                 - Never invent order facts. Read order data before stating it.
                 - For refunds, inspect the order, call check_refund_eligibility for the exact amount, then submit_refund.
                 - A successful tool result is the only proof that a write happened.
@@ -439,6 +445,19 @@ public final class BoundedReActExecutor {
     }
 
     private static String userPrompt(ActionSession session) {
-        return "User sub-request: " + session.subAction().sourceText();
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("domain", session.route().domain().name());
+        context.put("action", session.route().action().name());
+        context.put("order_id_hint", session.subAction().orderIdHint());
+        context.put("amount_hint", session.subAction().amountHint());
+        context.put("parameters", session.subAction().parameters());
+        context.put("confirmation_evidence",
+                session.subAction().confirmationEvidence());
+        try {
+            return "User sub-request: " + session.subAction().sourceText()
+                    + "\nRuntime context: " + MAPPER.writeValueAsString(context);
+        } catch (JsonProcessingException exception) {
+            return "User sub-request: " + session.subAction().sourceText();
+        }
     }
 }

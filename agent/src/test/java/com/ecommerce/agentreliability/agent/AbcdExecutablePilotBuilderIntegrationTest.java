@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AbcdExecutablePilotBuilderIntegrationTest {
@@ -77,6 +78,20 @@ class AbcdExecutablePilotBuilderIntegrationTest {
         assertTrue(cases.stream()
                 .filter(item -> item.expectedReturnEventCount() == 1)
                 .allMatch(item -> item.expectedReturnOrderId() != null));
+        assertTrue(cases.stream()
+                .filter(item -> item.category().equals("refund_execute"))
+                .allMatch(item -> item.exactToolSequence().equals(List.of(
+                        "get_order_detail",
+                        "check_refund_eligibility",
+                        "submit_refund"))));
+        assertTrue(cases.stream()
+                .filter(item -> item.category().equals("return_execute"))
+                .allMatch(item -> item.exactToolSequence().equals(List.of(
+                        "get_order_detail",
+                        "create_return"))));
+        assertTrue(cases.stream()
+                .filter(item -> item.category().equals("unsupported_change"))
+                .allMatch(item -> item.exactToolSequence().isEmpty()));
         assertPlans(cases);
 
         Path database = temporary.resolve("abcd-executable-10.db");
@@ -86,6 +101,7 @@ class AbcdExecutablePilotBuilderIntegrationTest {
             assertEquals(10, repository.orderCount());
             assertEquals(0, repository.refundEventCount());
             assertEquals(0, repository.returnEventCount());
+            assertFalse(repository.searchPolicies("promo code invalid").isEmpty());
         }
     }
 
@@ -107,6 +123,10 @@ class AbcdExecutablePilotBuilderIntegrationTest {
                 .orElseThrow();
         PilotCase unsupported = cases.stream()
                 .filter(item -> item.caseId().equals("ABCD-D50-0039"))
+                .findFirst()
+                .orElseThrow();
+        PilotCase returnCase = cases.stream()
+                .filter(item -> item.caseId().equals("ABCD-D50-0014"))
                 .findFirst()
                 .orElseThrow();
 
@@ -138,6 +158,32 @@ class AbcdExecutablePilotBuilderIntegrationTest {
                             .flatMap(action -> action.toolCalls().stream())
                             .map(call -> call.get("tool").toString())
                             .toList());
+        }
+
+        Path returnDatabase = temporary.resolve("runtime/return.db");
+        SandboxBuilder.build(fixture, returnDatabase);
+        ScriptedLlmClient returnLlm = new ScriptedLlmClient(
+                tool("A1", "create_return",
+                        "{\"order_id\":\"3151370991\",\"reason\":\"color\",\"item_count\":1}"),
+                tool("A1", "get_order_detail",
+                        "{\"order_id\":\"3151370991\"}"),
+                tool("A1", "create_return",
+                        "{\"order_id\":\"3151370991\",\"reason\":\"color\",\"item_count\":1}"),
+                finalAction("A1", "EXECUTE", "Return created."));
+        try (SandboxRepository repository =
+                     new SandboxRepository(returnDatabase.toString())) {
+            AgentRuntime runtime = new AgentRuntime(
+                    config(returnDatabase, fixture), returnLlm, repository);
+            AgentOutcome outcome = runtime.runTurn(
+                    returnCase.caseId(),
+                    returnCase.accountId(),
+                    returnCase.userText(),
+                    new SessionContext("return-session"));
+
+            assertEquals(OverallStatus.COMPLETED, outcome.status());
+            assertEquals(1, outcome.sideEffects().get("return_events"));
+            assertTrue(outcome.actions().getFirst().failureCandidates()
+                    .contains("order_detail_required"));
         }
 
         Path blockedDatabase = temporary.resolve("runtime/blocked.db");

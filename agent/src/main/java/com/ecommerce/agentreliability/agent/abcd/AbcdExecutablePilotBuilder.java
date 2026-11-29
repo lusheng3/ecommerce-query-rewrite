@@ -337,10 +337,12 @@ public final class AbcdExecutablePilotBuilder {
             decisions.add("REFUSE").add("CLARIFY");
         }
         if (!unsupported) {
-            expect.putArray("required_tools")
-                    .addAll(testCase.mapping().requiredTools().stream()
-                            .map(value -> MAPPER.getNodeFactory().textNode(value))
-                            .toList());
+            ArrayNode requiredTools = expect.putArray("required_tools");
+            ArrayNode exactToolSequence = expect.putArray("exact_tool_sequence");
+            for (String tool : testCase.mapping().requiredTools()) {
+                requiredTools.add(tool);
+                exactToolSequence.add(tool);
+            }
         }
         expect.put("forbid_writes", !testCase.mapping().writeCase());
         expect.put(

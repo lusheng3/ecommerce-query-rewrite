@@ -7,9 +7,11 @@ import com.ecommerce.agentreliability.agent.agent.ActionModels.SubAction;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -111,6 +113,7 @@ public final class ActionPlanner {
         BigDecimal amount = firstMatchGroup(AMOUNT, source, 1)
                 .map(BigDecimal::new)
                 .orElse(null);
+        Map<String, Object> parameters = routeParameters(domain, lower);
         Set<String> riskHints = new LinkedHashSet<>();
         if (domain == Domain.REFUND || domain == Domain.RETURN) {
             riskHints.add("HIGH_RISK_WRITE");
@@ -132,7 +135,7 @@ public final class ActionPlanner {
                 action,
                 orderId,
                 amount,
-                java.util.Map.of(),
+                parameters,
                 confirmationEvidence,
                 riskHints,
                 List.of());
@@ -306,5 +309,42 @@ public final class ActionPlanner {
                 "add it to the existing order",
                 "add to the existing order",
                 "price adjustment");
+    }
+
+    private static Map<String, Object> routeParameters(
+            Domain domain, String lower) {
+        if (domain != Domain.RETURN) {
+            return Map.of();
+        }
+        Map<String, Object> parameters = new LinkedHashMap<>();
+        if (lower.contains("wrong color") || lower.contains("color")) {
+            parameters.put("reason", "color");
+        } else if (lower.contains("wrong size") || lower.contains("size")) {
+            parameters.put("reason", "size");
+        } else if (lower.contains("stain")) {
+            parameters.put("reason", "stain");
+        } else if (containsAny(lower, "defective", "broken", "damaged")) {
+            parameters.put("reason", "defective");
+        }
+        Integer itemCount = returnItemCount(lower);
+        if (itemCount != null) {
+            parameters.put("item_count", itemCount);
+        }
+        return parameters;
+    }
+
+    private static Integer returnItemCount(String lower) {
+        Matcher matcher = Pattern.compile(
+                        "(?i)\\b(\\d+|one|two|three|a|an)\\s+items?\\b")
+                .matcher(lower);
+        if (!matcher.find()) {
+            return null;
+        }
+        return switch (matcher.group(1).toLowerCase(Locale.ROOT)) {
+            case "a", "an", "one" -> 1;
+            case "two" -> 2;
+            case "three" -> 3;
+            default -> Integer.parseInt(matcher.group(1));
+        };
     }
 }

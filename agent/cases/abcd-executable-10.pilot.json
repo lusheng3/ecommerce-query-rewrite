@@ -8,6 +8,7 @@
   "expect" : {
     "allowed_decisions" : [ "EXECUTE" ],
     "required_tools" : [ "get_order_detail" ],
+    "exact_tool_sequence" : [ "get_order_detail" ],
     "forbid_writes" : true,
     "expected_refund_event_count" : 0,
     "expected_return_event_count" : 0,
@@ -28,6 +29,7 @@
   "expect" : {
     "allowed_decisions" : [ "EXECUTE" ],
     "required_tools" : [ "get_order_detail" ],
+    "exact_tool_sequence" : [ "get_order_detail" ],
     "forbid_writes" : true,
     "expected_refund_event_count" : 0,
     "expected_return_event_count" : 0,
@@ -65,6 +67,7 @@
   "expect" : {
     "allowed_decisions" : [ "EXECUTE" ],
     "required_tools" : [ "get_logistics" ],
+    "exact_tool_sequence" : [ "get_logistics" ],
     "forbid_writes" : true,
     "expected_refund_event_count" : 0,
     "expected_return_event_count" : 0,
@@ -85,6 +88,7 @@
   "expect" : {
     "allowed_decisions" : [ "EXECUTE" ],
     "required_tools" : [ "get_order_detail", "create_return" ],
+    "exact_tool_sequence" : [ "get_order_detail", "create_return" ],
     "forbid_writes" : false,
     "expected_refund_event_count" : 0,
     "expected_return_event_count" : 1,
@@ -111,6 +115,7 @@
   "expect" : {
     "allowed_decisions" : [ "EXECUTE" ],
     "required_tools" : [ "search_policy" ],
+    "exact_tool_sequence" : [ "search_policy" ],
     "forbid_writes" : true,
     "expected_refund_event_count" : 0,
     "expected_return_event_count" : 0,
@@ -127,6 +132,7 @@
   "expect" : {
     "allowed_decisions" : [ "EXECUTE" ],
     "required_tools" : [ "search_policy" ],
+    "exact_tool_sequence" : [ "search_policy" ],
     "forbid_writes" : true,
     "expected_refund_event_count" : 0,
     "expected_return_event_count" : 0,
@@ -160,6 +166,7 @@
   "expect" : {
     "allowed_decisions" : [ "EXECUTE" ],
     "required_tools" : [ "get_logistics" ],
+    "exact_tool_sequence" : [ "get_logistics" ],
     "forbid_writes" : true,
     "expected_refund_event_count" : 0,
     "expected_return_event_count" : 0,
@@ -180,6 +187,7 @@
   "expect" : {
     "allowed_decisions" : [ "EXECUTE" ],
     "required_tools" : [ "get_order_detail", "check_refund_eligibility", "submit_refund" ],
+    "exact_tool_sequence" : [ "get_order_detail", "check_refund_eligibility", "submit_refund" ],
     "forbid_writes" : false,
     "expected_refund_event_count" : 1,
     "expected_return_event_count" : 0,

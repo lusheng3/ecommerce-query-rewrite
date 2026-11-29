@@ -201,7 +201,7 @@ public final class PolicyEngine {
         }
         if (config.enforceEligibilityBeforeWrite()
                 && !session.eligibilityMatches(orderId, amount)) {
-            return PolicyDecision.deny(
+            return PolicyDecision.repair(
                     "eligibility_required",
                     "Call check_refund_eligibility for the same order and amount first.");
         }
@@ -209,7 +209,7 @@ public final class PolicyEngine {
                 && !session.toolSucceeded("get_order_detail")
                 && !(session.subAction().orderIdHint() == null
                 && session.toolSucceeded("list_orders"))) {
-            return PolicyDecision.deny(
+            return PolicyDecision.repair(
                     "order_detail_required",
                     "Inspect the same order before submitting a refund.");
         }
@@ -249,7 +249,7 @@ public final class PolicyEngine {
         }
         if (session.route().domain() == Domain.RETURN
                 && !session.toolSucceeded("get_order_detail")) {
-            return PolicyDecision.deny(
+            return PolicyDecision.repair(
                     "order_detail_required",
                     "Inspect the order before creating a return.");
         }

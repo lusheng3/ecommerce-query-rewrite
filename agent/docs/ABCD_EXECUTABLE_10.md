@@ -81,10 +81,43 @@ The pilot checks:
 - trace files exist for every model-executed case;
 - the final status and side-effect counts match expectations.
 
-## Current Result
+## Live Result
 
-Offline generation, planner preflight, fixture loading, a scripted numeric-order
-refund, and a model-free unsupported-change block all pass in the test suite.
+The live Pilot ran against the DeepSeek OpenAI-compatible API on 2026-11-29.
 
-The live DeepSeek run requires `DEEPSEEK_API_KEY` or `LLM_API_KEY` in the process
+| Metric | Result |
+|---|---:|
+| Cases | 10 |
+| Passed | 10 |
+| Pass rate | 100.0% |
+| Input tokens | 13,907 |
+| Output tokens | 1,248 |
+| Model calls | 19 |
+| Tool calls | 11 |
+| Average latency | 1,288 ms |
+| P95 latency | 2,543 ms |
+| Replayable traces | 10/10 |
+
+Run ID: `20261129-050203`.
+
+The ten cases split into two execution paths:
+
+- Eight cases reached the model and made real DeepSeek requests. These covered
+  order lookup, logistics lookup, policy lookup, refund execution, and return
+  execution.
+- Two unsupported order-change cases were blocked by the policy layer before a
+  model request. They produced no tools and no writes by design.
+
+The refund case called `get_order_detail`, `check_refund_eligibility`, then
+`submit_refund` for the expected order and amount. The return case called
+`get_order_detail` then `create_return` with the expected order, reason, and
+item count. Each write created exactly one event in its sandbox transaction.
+The request transaction was rolled back after the trace snapshot, so the
+fixture remained isolated between runs.
+
+This result validates the selected end-to-end path and trace assertions. It is
+not evidence that the larger failure taxonomy, ownership refusal, confirmation
+edge cases, or the 300-plus evaluation set are complete.
+
+The live run requires `DEEPSEEK_API_KEY` or `LLM_API_KEY` in the process
 environment. Without one, the command fails before making a network request.
