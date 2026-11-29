@@ -217,6 +217,35 @@ class UncertaintyRoutingComponentsTest {
         assertTrue(route.hardConstraintCodes().contains("confirmation_missing"));
     }
 
+    @Test
+    void ownershipMismatchOverridesEscalationProposal() {
+        RuntimeFacts foreignFacts = new RuntimeFacts(
+                "account-a",
+                "order-b",
+                "account-b",
+                "delivered",
+                new BigDecimal("50.00"),
+                new BigDecimal("50.00"),
+                List.of("order-b"),
+                true,
+                Set.of("order_id", "amount"),
+                Set.of(),
+                Set.of(),
+                false);
+        ActionSession session = refundSession(foreignFacts);
+        UncertaintyAssessment assessment = new UncertaintyEstimator().estimate(session);
+
+        DecisionRoute route = new DecisionRouter().route(
+                DecisionType.ESCALATE,
+                session,
+                assessment,
+                1.0,
+                false);
+
+        assertEquals(DecisionType.REFUSE, route.finalDecision());
+        assertTrue(route.hardConstraintCodes().contains("ownership_mismatch"));
+    }
+
     private static ActionSession completedRefundSession() {
         ActionSession session = refundSession(facts(
                 Set.of("order_id", "amount"),

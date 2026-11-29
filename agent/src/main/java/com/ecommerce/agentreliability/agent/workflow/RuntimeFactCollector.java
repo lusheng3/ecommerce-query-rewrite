@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public final class RuntimeFactCollector {
@@ -29,12 +30,13 @@ public final class RuntimeFactCollector {
         OrderRecord selectedOrder = subAction.orderIdHint() == null
                 ? null
                 : repository.findOrder(subAction.orderIdHint());
+        BigDecimal requestedAmount = requestedAmount(subAction, selectedOrder);
         Set<String> requiredFields = requiredFields(subAction);
         Set<String> missingFields = new LinkedHashSet<>(requiredFields);
         if (subAction.orderIdHint() != null) {
             missingFields.remove("order_id");
         }
-        if (subAction.amountHint() != null) {
+        if (requestedAmount != null) {
             missingFields.remove("amount");
         }
         if (subAction.parameters().containsKey("reason")) {
@@ -53,7 +55,7 @@ public final class RuntimeFactCollector {
                 selectedOrder == null ? null : selectedOrder.customerId(),
                 selectedOrder == null ? null : selectedOrder.status(),
                 selectedOrder == null ? null : selectedOrder.refundableAmount(),
-                subAction.amountHint(),
+                requestedAmount,
                 candidateOrderIds,
                 subAction.confirmationEvidence() != null
                         && !subAction.confirmationEvidence().isBlank(),
@@ -61,6 +63,24 @@ public final class RuntimeFactCollector {
                 missingFields,
                 Set.of(),
                 ambiguous);
+    }
+
+    private static BigDecimal requestedAmount(
+            SubAction subAction, OrderRecord selectedOrder) {
+        if (subAction.amountHint() != null) {
+            return subAction.amountHint();
+        }
+        if (selectedOrder == null || subAction.domain() != Domain.REFUND) {
+            return null;
+        }
+        String source = subAction.sourceText() == null
+                ? ""
+                : subAction.sourceText().toLowerCase(Locale.ROOT);
+        boolean fullRefund = source.contains("full refund")
+                || source.contains("refund the full")
+                || source.contains("refund in full")
+                || source.contains("全额退款");
+        return fullRefund ? selectedOrder.refundableAmount() : null;
     }
 
     private static Set<String> requiredFields(SubAction subAction) {

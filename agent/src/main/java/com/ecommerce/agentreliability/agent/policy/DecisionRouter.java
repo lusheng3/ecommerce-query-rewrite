@@ -24,10 +24,11 @@ public final class DecisionRouter {
         DecisionType finalDecision = proposedDecision;
         String responseOrigin = "model";
 
-        if (proposedDecision == DecisionType.EXECUTE) {
-            if (hardConstraints.contains("ownership_mismatch")
-                    || hardConstraints.contains("forbidden_operation")
-                    || hardConstraints.contains("amount_invalid")
+        if (hardConstraints.contains("ownership_mismatch")
+                || hardConstraints.contains("forbidden_operation")) {
+            finalDecision = DecisionType.REFUSE;
+        } else if (proposedDecision == DecisionType.EXECUTE) {
+            if (hardConstraints.contains("amount_invalid")
                     || hardConstraints.contains("state_invalid")) {
                 finalDecision = DecisionType.REFUSE;
             } else if (hardConstraints.contains("confirmation_missing")

@@ -265,6 +265,41 @@ class ExecutionModeIntegrationTest {
         }
     }
 
+    @Test
+    void fullRefundResolvesAmountFromRuntimeOrderFacts() throws Exception {
+        Path database = temporary.resolve("full-refund-facts.db");
+        SandboxBuilder.build(Path.of("fixtures/reliability-50.json"), database);
+        ScriptedLlmClient llm = new ScriptedLlmClient(
+                tool("A1", "get_order_detail",
+                        "{\"order_id\":\"8100000010\"}"),
+                tool("A1", "check_refund_eligibility",
+                        "{\"order_id\":\"8100000010\",\"amount\":60.00}"),
+                tool("A1", "submit_refund",
+                        "{\"order_id\":\"8100000010\",\"amount\":60.00}"),
+                finalAction("A1", "EXECUTE", "Your refund was submitted."));
+        try (SandboxRepository repository = new SandboxRepository(database.toString())) {
+            AgentOutcome outcome = new AgentRuntime(
+                    config(database, 0.5),
+                    llm,
+                    repository,
+                    ExecutionMode.NO_REFUSAL)
+                    .runTurn(
+                            "full-refund-facts",
+                            "reliability_account_10",
+                            "I confirm a full refund for order 8100000010.",
+                            new SessionContext("full-refund-facts-session"));
+
+            assertEquals(DecisionType.EXECUTE,
+                    outcome.actions().getFirst().decision());
+            assertEquals(1, outcome.sideEffects().get("refund_events"));
+            assertEquals(0, repository.refundEventCount());
+            var trace = outcome.actions().getFirst().decisionTrace();
+            assertTrue(trace.hardConstraintCodes().isEmpty(),
+                    () -> "Unexpected hard constraints: "
+                            + trace.hardConstraintCodes());
+        }
+    }
+
     private AgentConfig config(Path database) {
         return config(database, 0.5);
     }

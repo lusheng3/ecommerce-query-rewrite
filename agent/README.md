@@ -92,6 +92,9 @@ after Trace capture.
 
 See [VALIDATION.md](docs/VALIDATION.md) for the recorded M0 to M2 results and
 [PILOT_RESULTS.md](docs/PILOT_RESULTS.md) for the official Pilot metrics.
+The uncertainty-routing implementation and live 10-case calibration are
+recorded in
+[UNCERTAINTY_ROUTING_VALIDATION.md](docs/UNCERTAINTY_ROUTING_VALIDATION.md).
 
 ## ABCD-Derived Cases
 
