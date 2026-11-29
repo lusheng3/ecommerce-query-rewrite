@@ -492,9 +492,14 @@ public final class AgentMain {
             throw new IllegalStateException(
                     "Formal run directory not found: " + runDirectory);
         }
-        Path cases = Path.of(env(
-                "FORMAL_CASES_PATH",
-                "cases/formal-300-v1.2.json")).toAbsolutePath();
+        String datasetVersion = env("FORMAL_DATASET_VERSION", "v1.2");
+        String defaultCases = "v1.1".equalsIgnoreCase(datasetVersion)
+                ? "cases/formal-300-v1.1.json"
+                : "v1.0".equalsIgnoreCase(datasetVersion)
+                ? "cases/formal-300.json"
+                : "cases/formal-300-v1.2.json";
+        Path cases = Path.of(env("FORMAL_CASES_PATH", defaultCases))
+                .toAbsolutePath();
         if (!Files.isRegularFile(cases)) {
             throw new IllegalStateException(
                     "Formal cases not found: " + cases);

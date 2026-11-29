@@ -100,6 +100,8 @@ FORMAL_REPORT_DIRECTORY=var/reports/formal-evaluation
 
 `run-formal-dev` and `run-formal-all` now default to the frozen v1.2 dataset.
 Use `FORMAL_DATASET_VERSION=v1.0` only to reproduce the historical v1.0 run.
+The same environment variable selects the matching case file when rebuilding an
+older report.
 
 ## Output
 
