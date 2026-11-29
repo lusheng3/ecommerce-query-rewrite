@@ -16,8 +16,10 @@ public final class ActionSession {
     private final SubAction subAction;
     private final Route route;
     private final Set<String> allowedTools;
+    private final RuntimeFacts runtimeFacts;
     private final Set<String> evidence = new LinkedHashSet<>();
     private final List<String> successfulTools = new ArrayList<>();
+    private final List<DecisionType> decisionObservations = new ArrayList<>();
     private String verifiedOrderId;
     private java.math.BigDecimal verifiedRefundAmount;
     private boolean eligibilityChecked;
@@ -31,11 +33,28 @@ public final class ActionSession {
             SubAction subAction,
             Route route,
             Set<String> allowedTools) {
+        this(
+                requestId,
+                accountId,
+                subAction,
+                route,
+                allowedTools,
+                RuntimeFacts.empty(accountId));
+    }
+
+    public ActionSession(
+            String requestId,
+            String accountId,
+            SubAction subAction,
+            Route route,
+            Set<String> allowedTools,
+            RuntimeFacts runtimeFacts) {
         this.requestId = requestId;
         this.accountId = accountId;
         this.subAction = subAction;
         this.route = route;
         this.allowedTools = Set.copyOf(allowedTools);
+        this.runtimeFacts = runtimeFacts;
     }
 
     public String requestId() {
@@ -56,6 +75,10 @@ public final class ActionSession {
 
     public Set<String> allowedTools() {
         return allowedTools;
+    }
+
+    public RuntimeFacts runtimeFacts() {
+        return runtimeFacts;
     }
 
     public boolean confirmed() {
@@ -136,5 +159,13 @@ public final class ActionSession {
 
     public Set<String> evidence() {
         return Set.copyOf(evidence);
+    }
+
+    public void recordDecisionObservation(DecisionType decision) {
+        decisionObservations.add(decision);
+    }
+
+    public List<DecisionType> decisionObservations() {
+        return List.copyOf(decisionObservations);
     }
 }
