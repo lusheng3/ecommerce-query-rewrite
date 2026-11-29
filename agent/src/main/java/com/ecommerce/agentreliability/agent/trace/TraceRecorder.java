@@ -3,6 +3,7 @@ package com.ecommerce.agentreliability.agent.trace;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.ActionExecution;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.ActionPlan;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.AggregatedResult;
+import com.ecommerce.agentreliability.agent.agent.DecisionTrace;
 import com.ecommerce.agentreliability.agent.agent.ExecutionMode;
 import com.ecommerce.agentreliability.agent.policy.CompletionGuard;
 import com.ecommerce.agentreliability.agent.policy.GuardConfig;
@@ -45,6 +46,7 @@ public final class TraceRecorder {
             List<String> userTurns,
             GuardConfig guardConfig,
             ExecutionMode executionMode,
+            double tau,
             Instant startedAt) {
         this.directory = directory;
         root.put("case_id", caseId);
@@ -53,6 +55,11 @@ public final class TraceRecorder {
         root.put("model", model);
         root.put("prompt_version", promptVersion);
         root.put("execution_mode", executionMode.name());
+        if (executionMode.uncertaintyEnabled()) {
+            root.put("tau", tau);
+        } else {
+            root.putNull("tau");
+        }
         root.put("started_at", startedAt.toString());
         root.set("user_turns", MAPPER.valueToTree(userTurns));
         root.set("action_plan", MAPPER.valueToTree(actionPlan));
@@ -65,6 +72,11 @@ public final class TraceRecorder {
                 .put("input_tokens", 0)
                 .put("output_tokens", 0));
         root.set("uncertainty", uncertainty(actionPlan));
+        root.set("decision_trace", MAPPER.createArrayNode());
+        root.set("model_original_decision", MAPPER.createArrayNode());
+        root.set("router_final_decision", MAPPER.createArrayNode());
+        root.set("original_response", MAPPER.createArrayNode());
+        root.set("router_response", MAPPER.createArrayNode());
         root.set("sub_action_results", MAPPER.createArrayNode());
         root.set("tool_event_ledger", MAPPER.createArrayNode());
         root.set("guard_events", MAPPER.createArrayNode());
@@ -77,6 +89,11 @@ public final class TraceRecorder {
         ArrayNode array = root.putArray("sub_action_results");
         ArrayNode ledger = root.putArray("tool_event_ledger");
         ArrayNode guardEvents = root.putArray("guard_events");
+        ArrayNode decisionTraces = root.putArray("decision_trace");
+        ArrayNode modelDecisions = root.putArray("model_original_decision");
+        ArrayNode routerDecisions = root.putArray("router_final_decision");
+        ArrayNode originalResponses = root.putArray("original_response");
+        ArrayNode routerResponses = root.putArray("router_response");
         for (ActionExecution action : actions) {
             ObjectNode item = array.addObject();
             item.put("action_id", action.actionId());
@@ -86,6 +103,7 @@ public final class TraceRecorder {
             item.put("status", action.status().name());
             item.put("decision", action.decision().name());
             item.put("response", action.response());
+            item.set("decision_trace", decisionTrace(action.decisionTrace()));
             item.put("react_turns", action.modelTurns().size());
             item.set("model_turns", MAPPER.valueToTree(action.modelTurns()));
             item.set("tool_calls", MAPPER.valueToTree(action.toolCalls()));
@@ -103,6 +121,13 @@ public final class TraceRecorder {
             actionDatabase.set("before", MAPPER.valueToTree(action.databaseBefore()));
             actionDatabase.set("after", MAPPER.valueToTree(action.databaseAfter()));
             item.put("latency_ms", action.latencyMs());
+            ObjectNode decisionSummary = decisionTraces.addObject();
+            decisionSummary.put("action_id", action.actionId());
+            decisionSummary.set("decision_trace", decisionTrace(action.decisionTrace()));
+            addNullableText(modelDecisions, action.decisionTrace().agentProposedDecision());
+            addNullableText(routerDecisions, action.decisionTrace().finalDecision());
+            addNullableText(originalResponses, action.decisionTrace().originalResponse());
+            addNullableText(routerResponses, action.decisionTrace().routerResponse());
             for (Map<String, Object> call : action.toolCalls()) {
                 int proposalIndex = integer(call.get("proposal_index"));
                 Map<String, Object> policy = findByIndex(
@@ -240,6 +265,51 @@ public final class TraceRecorder {
                 MAPPER.writeValueAsString(root) + System.lineSeparator(),
                 StandardCharsets.UTF_8);
         return path;
+    }
+
+    private static ObjectNode decisionTrace(DecisionTrace trace) {
+        ObjectNode value = MAPPER.createObjectNode();
+        putNullable(value, "agent_proposed_decision", trace.agentProposedDecision());
+        putNullable(value, "router_decision", trace.routerDecision());
+        putNullable(value, "final_decision", trace.finalDecision());
+        value.put("router_overrode", trace.routerOverrode());
+        value.put("guard_overrode", trace.guardOverrode());
+        value.put("uncertainty", trace.uncertainty());
+        if (trace.tau() == null) {
+            value.putNull("tau");
+        } else {
+            value.put("tau", trace.tau());
+        }
+        value.set("signal_values", MAPPER.valueToTree(trace.signalValues()));
+        value.set("active_signals", MAPPER.valueToTree(trace.activeSignals()));
+        value.set("unavailable_signals",
+                MAPPER.valueToTree(trace.unavailableSignals()));
+        value.set("hard_constraint_codes",
+                MAPPER.valueToTree(trace.hardConstraintCodes()));
+        value.set("route_reason_codes",
+                MAPPER.valueToTree(trace.routeReasonCodes()));
+        value.put("response_origin", trace.responseOrigin());
+        value.put("guard_reason", trace.guardReason());
+        value.put("original_response", trace.originalResponse());
+        value.put("router_response", trace.routerResponse());
+        return value;
+    }
+
+    private static void putNullable(
+            ObjectNode value, String field, Enum<?> enumValue) {
+        if (enumValue == null) {
+            value.putNull(field);
+        } else {
+            value.put(field, enumValue.name());
+        }
+    }
+
+    private static void addNullableText(ArrayNode values, Object value) {
+        if (value == null || value.toString().isBlank()) {
+            values.addNull();
+        } else {
+            values.add(String.valueOf(value));
+        }
     }
 
     private static ObjectNode uncertainty(ActionPlan plan) {

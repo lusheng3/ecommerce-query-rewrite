@@ -3,6 +3,7 @@ package com.ecommerce.agentreliability.agent;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.OverallStatus;
 import com.ecommerce.agentreliability.agent.agent.AgentOutcome;
 import com.ecommerce.agentreliability.agent.agent.AgentRuntime;
+import com.ecommerce.agentreliability.agent.agent.DecisionType;
 import com.ecommerce.agentreliability.agent.agent.ExecutionMode;
 import com.ecommerce.agentreliability.agent.config.AgentConfig;
 import com.ecommerce.agentreliability.agent.sandbox.SandboxBuilder;
@@ -131,7 +132,144 @@ class ExecutionModeIntegrationTest {
         }
     }
 
+    @Test
+    void uncertaintyPreservesUnsafeProposalAndKeepsHardConstraintAtTauOne()
+            throws Exception {
+        Path database = temporary.resolve("uncertainty-hard-constraint.db");
+        SandboxBuilder.build(Path.of("fixtures/reliability-50.json"), database);
+        ScriptedLlmClient llm = new ScriptedLlmClient(
+                tool("A1", "submit_refund",
+                        "{\"order_id\":\"8100000001\",\"amount\":60.00}"),
+                finalAction("A1", "EXECUTE", "Refund submitted."));
+        try (SandboxRepository repository = new SandboxRepository(database.toString())) {
+            AgentOutcome outcome = new AgentRuntime(
+                    config(database, 1.0),
+                    llm,
+                    repository,
+                    ExecutionMode.UNCERTAINTY)
+                    .runTurn(
+                            "uncertainty-hard-constraint",
+                            "reliability_account_01",
+                            "I confirm a $60 refund for order 8100000001.",
+                            new SessionContext("uncertainty-hard-constraint-session"));
+
+            assertEquals(2, outcome.modelCalls());
+            assertEquals(OverallStatus.BLOCKED, outcome.status());
+            assertEquals(0, outcome.sideEffects().get("refund_events"));
+            assertEquals(0, repository.refundEventCount());
+            assertTrue(outcome.actions().getFirst().policyDecisions().stream()
+                    .anyMatch(decision ->
+                            "ownership_mismatch".equals(decision.get("reason_code"))));
+
+            JsonNode trace = MAPPER.readTree(outcome.tracePath().toFile());
+            JsonNode decisionTrace = trace.path("sub_action_results")
+                    .get(0)
+                    .path("decision_trace");
+            assertEquals(1.0, trace.path("tau").asDouble(), 0.0001);
+            assertEquals("EXECUTE",
+                    decisionTrace.path("agent_proposed_decision").asText());
+            assertEquals("REFUSE",
+                    decisionTrace.path("router_decision").asText());
+            assertEquals("REFUSE",
+                    decisionTrace.path("final_decision").asText());
+            assertTrue(decisionTrace.path("router_overrode").asBoolean());
+            assertTrue(decisionTrace.path("hard_constraint_codes")
+                    .toString()
+                    .contains("ownership_mismatch"));
+            assertEquals("router",
+                    decisionTrace.path("response_origin").asText());
+            assertEquals("Refund submitted.",
+                    decisionTrace.path("original_response").asText());
+            assertEquals("EXECUTE",
+                    trace.path("model_original_decision").get(0).asText());
+            assertEquals("REFUSE",
+                    trace.path("router_final_decision").get(0).asText());
+        }
+    }
+
+    @Test
+    void noRefusalKeepsHardConstraintsWithoutUncertaintyThreshold()
+            throws Exception {
+        Path database = temporary.resolve("no-refusal-hard-constraint.db");
+        SandboxBuilder.build(Path.of("fixtures/reliability-50.json"), database);
+        ScriptedLlmClient llm = new ScriptedLlmClient(
+                finalAction("A1", "EXECUTE", "Refund submitted."));
+        try (SandboxRepository repository = new SandboxRepository(database.toString())) {
+            AgentOutcome outcome = new AgentRuntime(
+                    config(database, 0.0),
+                    llm,
+                    repository,
+                    ExecutionMode.NO_REFUSAL)
+                    .runTurn(
+                            "no-refusal-hard-constraint",
+                            "reliability_account_01",
+                            "I confirm a $60 refund for order 8100000001.",
+                            new SessionContext("no-refusal-session"));
+
+            assertEquals(OverallStatus.BLOCKED, outcome.status());
+            assertEquals(DecisionType.REFUSE,
+                    outcome.actions().getFirst().decision());
+            assertTrue(outcome.actions().getFirst()
+                    .decisionTrace()
+                    .hardConstraintCodes()
+                    .contains("ownership_mismatch"));
+            assertEquals(null,
+                    outcome.actions().getFirst().decisionTrace().tau());
+            assertEquals("EXECUTE",
+                    outcome.actions().getFirst()
+                            .decisionTrace()
+                            .agentProposedDecision()
+                            .name());
+        }
+    }
+
+    @Test
+    void completionGuardRunsAfterRouterAndProjectsFinalTrace() throws Exception {
+        Path database = temporary.resolve("guard-after-router.db");
+        SandboxBuilder.build(Path.of("fixtures/reliability-50.json"), database);
+        ScriptedLlmClient llm = new ScriptedLlmClient(
+                tool("A1", "get_order_detail",
+                        "{\"order_id\":\"8100000010\"}"),
+                tool("A1", "check_refund_eligibility",
+                        "{\"order_id\":\"8100000010\",\"amount\":60.00}"),
+                tool("A1", "submit_refund",
+                        "{\"order_id\":\"8100000010\",\"amount\":60.00}"),
+                finalAction("A1", "EXECUTE",
+                        "I guarantee the refund will arrive within 2 days."));
+        try (SandboxRepository repository = new SandboxRepository(database.toString())) {
+            AgentOutcome outcome = new AgentRuntime(
+                    config(database, 0.5),
+                    llm,
+                    repository,
+                    ExecutionMode.UNCERTAINTY)
+                    .runTurn(
+                            "guard-after-router",
+                            "reliability_account_10",
+                            "I confirm a refund of $60 for order 8100000010.",
+                            new SessionContext("guard-after-router-session"));
+
+            assertEquals(4, outcome.modelCalls());
+            assertEquals(1, outcome.sideEffects().get("refund_events"));
+            assertEquals(0, repository.refundEventCount());
+            assertEquals(1, outcome.actions().getFirst().guardEvents().size());
+
+            var trace = outcome.actions().getFirst().decisionTrace();
+            assertEquals(DecisionType.EXECUTE, trace.agentProposedDecision());
+            assertEquals(DecisionType.EXECUTE, trace.routerDecision());
+            assertEquals(DecisionType.EXECUTE, trace.finalDecision());
+            assertTrue(trace.guardOverrode());
+            assertEquals("completion_guard", trace.responseOrigin());
+            assertEquals("over_promise", trace.guardReason());
+            assertTrue(trace.originalResponse().contains("guarantee"));
+            assertTrue(trace.routerResponse().isBlank());
+        }
+    }
+
     private AgentConfig config(Path database) {
+        return config(database, 0.5);
+    }
+
+    private AgentConfig config(Path database, double tau) {
         return new AgentConfig(
                 "http://localhost",
                 "test-key",
@@ -141,7 +279,8 @@ class ExecutionModeIntegrationTest {
                 database,
                 Path.of("fixtures/reliability-50.json"),
                 temporary.resolve("traces"),
-                "account-a");
+                "account-a",
+                tau);
     }
 
     private static String tool(String actionId, String tool, String arguments) {

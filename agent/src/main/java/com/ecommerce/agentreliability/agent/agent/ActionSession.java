@@ -2,7 +2,9 @@ package com.ecommerce.agentreliability.agent.agent;
 
 import com.ecommerce.agentreliability.agent.agent.ActionModels.Route;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.SubAction;
+import com.ecommerce.agentreliability.agent.model.DomainModels.ToolCall;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -16,7 +18,7 @@ public final class ActionSession {
     private final SubAction subAction;
     private final Route route;
     private final Set<String> allowedTools;
-    private final RuntimeFacts runtimeFacts;
+    private RuntimeFacts runtimeFacts;
     private final Set<String> evidence = new LinkedHashSet<>();
     private final List<String> successfulTools = new ArrayList<>();
     private final List<DecisionType> decisionObservations = new ArrayList<>();
@@ -118,6 +120,41 @@ public final class ActionSession {
         evidence.add(tool);
     }
 
+    public void resolveObservedFields(ToolCall call) {
+        Set<String> missing = new LinkedHashSet<>(runtimeFacts.missingFields());
+        String orderId = text(call.arguments().get("order_id"));
+        if (orderId != null) {
+            missing.remove("order_id");
+        }
+        BigDecimal amount = decimal(call.arguments().get("amount"));
+        if (amount != null) {
+            missing.remove("amount");
+        }
+        if (text(call.arguments().get("reason")) != null) {
+            missing.remove("reason");
+        }
+        if (call.arguments().get("item_count") instanceof Number number
+                && number.intValue() > 0) {
+            missing.remove("item_count");
+        }
+        Set<String> availableEvidence = new LinkedHashSet<>(
+                runtimeFacts.availableEvidence());
+        availableEvidence.addAll(evidence);
+        runtimeFacts = new RuntimeFacts(
+                runtimeFacts.accountId(),
+                orderId == null ? runtimeFacts.selectedOrderId() : orderId,
+                runtimeFacts.orderOwnerId(),
+                runtimeFacts.orderStatus(),
+                runtimeFacts.refundableAmount(),
+                amount == null ? runtimeFacts.requestedAmount() : amount,
+                runtimeFacts.candidateOrderIds(),
+                runtimeFacts.confirmationPresent(),
+                runtimeFacts.requiredFields(),
+                missing,
+                availableEvidence,
+                runtimeFacts.ambiguous());
+    }
+
     public List<String> successfulTools() {
         return List.copyOf(successfulTools);
     }
@@ -167,5 +204,28 @@ public final class ActionSession {
 
     public List<DecisionType> decisionObservations() {
         return List.copyOf(decisionObservations);
+    }
+
+    private static String text(Object value) {
+        return value == null || value.toString().isBlank()
+                ? null
+                : value.toString();
+    }
+
+    private static BigDecimal decimal(Object value) {
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return new BigDecimal(number.toString());
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return new BigDecimal(text);
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 }

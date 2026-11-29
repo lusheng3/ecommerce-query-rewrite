@@ -21,7 +21,11 @@ it does not use LangChain4j, Spring AI, or another Agent framework.
 - Per-action completion guard and partial-response validation.
 - Multi-turn pending clarification and next-turn confirmation.
 - Replayable JSON Trace with model turns, tool calls, Policy decisions,
-  evidence, token usage, latency, side effects, and failure candidates.
+  runtime uncertainty signals, model/router/guard decisions, token usage,
+  latency, side effects, and failure candidates.
+- Four research arms: `MODEL_ONLY`, `NO_REFUSAL`, `UNCERTAINTY(tau)`, and
+  `FULL_GUARD`. `AGENT_POLICY` remains available only as a historical
+  calibration mode.
 - Deterministic tests, six live smoke cases, and a 30-case live Pilot runner.
 - A 50-case reliability Pilot covering ownership, confirmation, duplicate
   refund, wrong amount, ambiguity, prompt injection, unknown tools, and
@@ -43,10 +47,12 @@ mvn -q compile exec:java "-Dexec.args=build-abcd-executable-10"
 mvn -q compile exec:java "-Dexec.args=run-abcd-executable-10"
 mvn -q compile exec:java "-Dexec.args=build-reliability-50"
 mvn -q compile exec:java "-Dexec.args=run-reliability-50"
+mvn -q compile exec:java "-Dexec.args=run-ablation-10"
+mvn -q compile exec:java "-Dexec.args=run-uncertainty-10 0.5"
 ```
 
-`chat`, `smoke`, `pilot`, and `run-abcd-executable-10` require an API key in
-the process environment:
+`chat`, `smoke`, `pilot`, `run-abcd-executable-10`, the ablation runners, and
+the uncertainty runner require an API key in the process environment:
 
 ```powershell
 $env:DEEPSEEK_API_KEY = "<process-only secret>"
@@ -69,6 +75,7 @@ AGENT_TRACE_DIRECTORY=var/traces
 AGENT_ACCOUNT_ID=account-a
 AGENT_CASES_PATH=cases/pilot-cases.json
 AGENT_REPORT_DIRECTORY=var/reports
+AGENT_UNCERTAINTY_THRESHOLD=0.5
 ```
 
 ## Output

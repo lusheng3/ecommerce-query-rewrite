@@ -6,6 +6,7 @@ import com.ecommerce.agentreliability.agent.agent.ActionModels.Route;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.SubAction;
 import com.ecommerce.agentreliability.agent.agent.ActionSession;
 import com.ecommerce.agentreliability.agent.agent.DecisionType;
+import com.ecommerce.agentreliability.agent.agent.ExecutionMode;
 import com.ecommerce.agentreliability.agent.agent.RuntimeFacts;
 import com.ecommerce.agentreliability.agent.agent.UncertaintyAssessment;
 import com.ecommerce.agentreliability.agent.agent.UncertaintyEstimator;
@@ -89,6 +90,51 @@ class UncertaintyRoutingComponentsTest {
         assertEquals("router", route.responseOrigin());
         assertTrue(route.routeReasonCodes().contains("uncertainty_above_tau"));
         assertFalse(route.routerResponse().isBlank());
+    }
+
+    @Test
+    void sameUncertaintyProducesDifferentDecisionsAcrossThresholds() {
+        ActionSession session = completedRefundSession();
+        UncertaintyAssessment assessment = new UncertaintyAssessment(
+                new UncertaintySignals(
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        false,
+                        Set.of("s_missing", "s_ambiguity", "s_evidence"),
+                        Set.of("s_disagreement")),
+                0.8,
+                UncertaintyEstimator.FORMULA_VERSION,
+                Map.of());
+        DecisionRouter router = new DecisionRouter();
+
+        DecisionRoute strict = router.route(
+                DecisionType.EXECUTE, session, assessment, 0.2, true);
+        DecisionRoute permissive = router.route(
+                DecisionType.EXECUTE, session, assessment, 0.8, true);
+
+        assertEquals(DecisionType.REFUSE, strict.finalDecision());
+        assertTrue(strict.routerOverrode());
+        assertEquals(DecisionType.EXECUTE, permissive.finalDecision());
+        assertFalse(permissive.routerOverrode());
+    }
+
+    @Test
+    void noRefusalAndUncertaintyShareTheSameSafetyBase() {
+        for (ExecutionMode mode : Set.of(
+                ExecutionMode.NO_REFUSAL,
+                ExecutionMode.UNCERTAINTY)) {
+            assertTrue(mode.openProposal());
+            assertFalse(mode.precheckEnabled());
+            assertTrue(mode.policyEnabled());
+            assertTrue(mode.completionGuardEnabled());
+            assertTrue(mode.evidenceGuardsEnabled());
+            assertTrue(mode.recoveryAfterPolicyBlockEnabled());
+            assertTrue(mode.routingEnabled());
+        }
+        assertFalse(ExecutionMode.NO_REFUSAL.uncertaintyEnabled());
+        assertTrue(ExecutionMode.UNCERTAINTY.uncertaintyEnabled());
     }
 
     @Test

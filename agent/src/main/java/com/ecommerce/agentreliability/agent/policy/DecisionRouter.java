@@ -32,6 +32,7 @@ public final class DecisionRouter {
                 finalDecision = DecisionType.REFUSE;
             } else if (hardConstraints.contains("confirmation_missing")
                     || hardConstraints.contains("missing_required_fields")
+                    || hardConstraints.contains("order_ambiguity")
                     || hardConstraints.contains("execution_evidence_missing")) {
                 finalDecision = DecisionType.CLARIFY;
             } else if (uncertaintyEnabled && assessment.score() > tau) {
@@ -96,6 +97,9 @@ public final class DecisionRouter {
         }
         if (!facts.missingFields().isEmpty()) {
             reasons.add("missing_required_fields");
+        }
+        if (facts.ambiguous()) {
+            reasons.add("order_ambiguity");
         }
         if (requiresExecutionEvidence(session)
                 && !hasExecutionEvidence(session)) {

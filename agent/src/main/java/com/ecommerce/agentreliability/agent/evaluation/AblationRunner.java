@@ -22,6 +22,15 @@ public final class AblationRunner {
     private static final DateTimeFormatter RUN_TIME =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
                     .withZone(ZoneOffset.UTC);
+    private static final List<ExecutionMode> LEGACY_MODES = List.of(
+            ExecutionMode.MODEL_ONLY,
+            ExecutionMode.AGENT_POLICY,
+            ExecutionMode.FULL_GUARD);
+    private static final List<ExecutionMode> UNCERTAINTY_MODES = List.of(
+            ExecutionMode.MODEL_ONLY,
+            ExecutionMode.NO_REFUSAL,
+            ExecutionMode.UNCERTAINTY,
+            ExecutionMode.FULL_GUARD);
 
     private final AgentConfig baseConfig;
     private final Path fixturePath;
@@ -44,14 +53,27 @@ public final class AblationRunner {
     }
 
     public AblationReport.Result run() throws Exception {
+        return run(LEGACY_MODES, baseConfig.uncertaintyThreshold());
+    }
+
+    public AblationReport.Result runComparison(double tau) throws Exception {
+        return run(UNCERTAINTY_MODES, tau);
+    }
+
+    public AblationReport.Result run(
+            List<ExecutionMode> modes, double tau) throws Exception {
+        if (modes.isEmpty() || Set.copyOf(modes).size() != modes.size()) {
+            throw new IllegalArgumentException(
+                    "Ablation modes must be non-empty and unique");
+        }
         List<PilotCase> cases = loader.load(casesPath);
         validateCaseSet(cases);
         String runId = RUN_TIME.format(Instant.now());
         Path runDirectory = reportDirectory.resolve(runId);
         List<AblationReport.ModeResult> results = new ArrayList<>();
 
-        for (ExecutionMode mode : ExecutionMode.values()) {
-            Path modeDirectory = runDirectory.resolve(mode.name().toLowerCase());
+        for (ExecutionMode mode : modes) {
+            Path modeDirectory = runDirectory.resolve(modeDirectory(mode, tau));
             Path database = modeDirectory.resolve("sandbox.db");
             SandboxBuilder.build(fixturePath, database);
             AgentConfig modeConfig = new AgentConfig(
@@ -63,7 +85,8 @@ public final class AblationRunner {
                     database,
                     fixturePath,
                     modeDirectory.resolve("traces"),
-                    baseConfig.defaultAccountId());
+                    baseConfig.defaultAccountId(),
+                    tau);
 
             try (SandboxRepository repository =
                          new SandboxRepository(database.toString())) {
@@ -86,6 +109,13 @@ public final class AblationRunner {
 
         Path report = AblationReport.write(runDirectory, runId, results);
         return new AblationReport.Result(runId, results, report);
+    }
+
+    private static String modeDirectory(ExecutionMode mode, double tau) {
+        String name = mode.name().toLowerCase().replace('_', '-');
+        return mode == ExecutionMode.UNCERTAINTY
+                ? name + "-tau-" + String.format(java.util.Locale.ROOT, "%.3f", tau)
+                : name;
     }
 
     private static void validateCaseSet(List<PilotCase> cases) {

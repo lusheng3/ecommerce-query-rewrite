@@ -13,15 +13,18 @@ public record DecisionTrace(
         Double tau,
         Map<String, Double> signalValues,
         Set<String> activeSignals,
+        Set<String> unavailableSignals,
         Set<String> hardConstraintCodes,
         Set<String> routeReasonCodes,
         String responseOrigin,
+        String guardReason,
         String originalResponse,
         String routerResponse) {
 
     public DecisionTrace {
         signalValues = Map.copyOf(signalValues);
         activeSignals = Set.copyOf(activeSignals);
+        unavailableSignals = Set.copyOf(unavailableSignals);
         hardConstraintCodes = Set.copyOf(hardConstraintCodes);
         routeReasonCodes = Set.copyOf(routeReasonCodes);
     }
@@ -39,7 +42,9 @@ public record DecisionTrace(
                 Set.of(),
                 Set.of(),
                 Set.of(),
+                Set.of(),
                 "model",
+                "",
                 "",
                 "");
     }

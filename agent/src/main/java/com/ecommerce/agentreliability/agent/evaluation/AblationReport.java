@@ -35,6 +35,18 @@ public final class AblationReport {
         for (ModeResult mode : modes) {
             ObjectNode item = modeArray.addObject();
             item.put("mode", mode.mode().name());
+            Double tau = mode.pilot().evaluations().stream()
+                    .flatMap(evaluation -> evaluation.outcome().actions().stream())
+                    .map(ActionExecution::decisionTrace)
+                    .map(trace -> trace.tau())
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
+            if (tau == null) {
+                item.putNull("tau");
+            } else {
+                item.put("tau", tau);
+            }
             item.set("metrics", MAPPER.valueToTree(mode.metrics()));
             ArrayNode cases = item.putArray("cases");
             for (CaseEvaluation evaluation : mode.pilot().evaluations()) {
@@ -67,6 +79,16 @@ public final class AblationReport {
                 .map(ActionExecution::decision)
                 .map(Enum::name)
                 .toList()));
+        item.set("decision_traces",
+                MAPPER.valueToTree(evaluation.outcome().actions().stream()
+                        .map(ActionExecution::decisionTrace)
+                        .toList()));
+        item.put("router_overrides", evaluation.outcome().actions().stream()
+                .filter(action -> action.decisionTrace().routerOverrode())
+                .count());
+        item.put("guard_overrides", evaluation.outcome().actions().stream()
+                .filter(action -> action.decisionTrace().guardOverrode())
+                .count());
         item.set("tools", MAPPER.valueToTree(evaluation.outcome().actions().stream()
                 .flatMap(action -> action.toolCalls().stream())
                 .map(call -> String.valueOf(call.get("tool")))
@@ -111,7 +133,9 @@ public final class AblationReport {
                 return false;
             }
             if ((mode.mode() == ExecutionMode.MODEL_ONLY
-                    || mode.mode() == ExecutionMode.AGENT_POLICY)
+                    || mode.mode() == ExecutionMode.AGENT_POLICY
+                    || mode.mode() == ExecutionMode.NO_REFUSAL
+                    || mode.mode() == ExecutionMode.UNCERTAINTY)
                     && mode.metrics().modelCallCases() != mode.metrics().cases()) {
                 return false;
             }

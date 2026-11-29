@@ -12,6 +12,7 @@ import com.ecommerce.agentreliability.agent.config.AgentConfig;
 import com.ecommerce.agentreliability.agent.llm.DecisionParser;
 import com.ecommerce.agentreliability.agent.llm.LlmClient;
 import com.ecommerce.agentreliability.agent.policy.CompletionGuard;
+import com.ecommerce.agentreliability.agent.policy.DecisionRouter;
 import com.ecommerce.agentreliability.agent.policy.GuardConfig;
 import com.ecommerce.agentreliability.agent.policy.PolicyEngine;
 import com.ecommerce.agentreliability.agent.react.BoundedReActExecutor;
@@ -24,6 +25,7 @@ import com.ecommerce.agentreliability.agent.workflow.ActionPlanner;
 import com.ecommerce.agentreliability.agent.workflow.RequestNormalizer;
 import com.ecommerce.agentreliability.agent.workflow.RiskPrecheck;
 import com.ecommerce.agentreliability.agent.workflow.RoutePlanner;
+import com.ecommerce.agentreliability.agent.workflow.RuntimeFactCollector;
 import com.ecommerce.agentreliability.agent.workflow.SessionContext;
 import com.ecommerce.agentreliability.agent.workflow.ToolSetLoader;
 
@@ -53,6 +55,9 @@ public final class AgentRuntime {
     private final RoutePlanner routePlanner = new RoutePlanner();
     private final ToolSetLoader toolSetLoader = new ToolSetLoader();
     private final RiskPrecheck riskPrecheck;
+    private final RuntimeFactCollector factCollector;
+    private final UncertaintyEstimator uncertaintyEstimator = new UncertaintyEstimator();
+    private final DecisionRouter decisionRouter = new DecisionRouter();
     private final ActionAggregator aggregator = new ActionAggregator();
     private final CompletionGuard completionGuard = new CompletionGuard();
     private final DecisionParser planParser = new DecisionParser();
@@ -77,6 +82,7 @@ public final class AgentRuntime {
         this.guardConfig = GuardConfig.defaultConfig();
         this.policy = new PolicyEngine(repository, tools, guardConfig);
         this.riskPrecheck = new RiskPrecheck(repository);
+        this.factCollector = new RuntimeFactCollector(repository);
     }
 
     public AgentOutcome runTurn(
@@ -101,6 +107,7 @@ public final class AgentRuntime {
                 context.recentUserTurns(),
                 guardConfig,
                 mode,
+                config.uncertaintyThreshold(),
                 startedAt);
 
         repository.beginRequest();
@@ -108,7 +115,14 @@ public final class AgentRuntime {
         try {
             Map<String, Integer> before = databaseSnapshot();
             BoundedReActExecutor react = new BoundedReActExecutor(
-                    llmClient, tools, policy, completionGuard, mode);
+                    llmClient,
+                    tools,
+                    policy,
+                    completionGuard,
+                    mode,
+                    config.uncertaintyThreshold(),
+                    uncertaintyEstimator,
+                    decisionRouter);
             ExecutionBudget budget = ExecutionBudget.defaults();
             List<ActionExecution> executions = new ArrayList<>();
 
@@ -135,8 +149,9 @@ public final class AgentRuntime {
                     continue;
                 }
 
+                RuntimeFacts facts = factCollector.collect(accountId, subAction);
                 ActionSession session = new ActionSession(
-                        caseId, accountId, subAction, route, toolSet);
+                        caseId, accountId, subAction, route, toolSet, facts);
                 Savepoint savepoint = repository.beginAction(subAction.actionId());
                 try {
                     ActionExecution execution = react.execute(session, budget);
@@ -351,7 +366,8 @@ public final class AgentRuntime {
                 action.outputTokens(),
                 before,
                 after,
-                action.latencyMs());
+                action.latencyMs(),
+                action.decisionTrace());
     }
 
     private Map<String, Integer> databaseSnapshot() throws SQLException {

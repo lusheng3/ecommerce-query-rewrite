@@ -12,7 +12,38 @@ public record AgentConfig(
         Path databasePath,
         Path fixturePath,
         Path traceDirectory,
-        String defaultAccountId) {
+        String defaultAccountId,
+        double uncertaintyThreshold) {
+
+    public AgentConfig {
+        if (uncertaintyThreshold < 0.0 || uncertaintyThreshold > 1.0) {
+            throw new IllegalArgumentException(
+                    "Uncertainty threshold must be in [0, 1]");
+        }
+    }
+
+    public AgentConfig(
+            String baseUrl,
+            String apiKey,
+            String model,
+            double temperature,
+            Duration timeout,
+            Path databasePath,
+            Path fixturePath,
+            Path traceDirectory,
+            String defaultAccountId) {
+        this(
+                baseUrl,
+                apiKey,
+                model,
+                temperature,
+                timeout,
+                databasePath,
+                fixturePath,
+                traceDirectory,
+                defaultAccountId,
+                0.5);
+    }
 
     public static AgentConfig fromEnvironment() {
         return new AgentConfig(
@@ -25,7 +56,10 @@ public record AgentConfig(
                 Path.of(env("AGENT_DATABASE_PATH", "var/agent.db")),
                 Path.of(env("AGENT_FIXTURE_PATH", "fixtures/sandbox.json")),
                 Path.of(env("AGENT_TRACE_DIRECTORY", "var/traces")),
-                env("AGENT_ACCOUNT_ID", "account-a"));
+                env("AGENT_ACCOUNT_ID", "account-a"),
+                Double.parseDouble(env(
+                        "AGENT_UNCERTAINTY_THRESHOLD",
+                        "0.5")));
     }
 
     public AgentConfig requireApiKey() {

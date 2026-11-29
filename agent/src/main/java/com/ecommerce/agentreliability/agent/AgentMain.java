@@ -47,6 +47,7 @@ public final class AgentMain {
             case "run-reliability-50" -> runReliability50(config);
             case "run-ablation-10" -> runAblation(config, false);
             case "run-ablation-50" -> runAblation(config, true);
+            case "run-uncertainty-10" -> runUncertainty10(config, args);
             default -> printHelp();
         }
     }
@@ -410,6 +411,61 @@ public final class AgentMain {
         System.out.println("Ablation report> " + result.report().toAbsolutePath());
     }
 
+    private static void runUncertainty10(AgentConfig config, String[] args)
+            throws Exception {
+        double tau = args.length > 1
+                ? Double.parseDouble(args[1])
+                : config.uncertaintyThreshold();
+        Path fixture = Path.of(env(
+                "ABLATION_FIXTURE_PATH",
+                "fixtures/reliability-50.json"));
+        Path cases = Path.of(env(
+                "UNCERTAINTY_10_CASES_PATH",
+                "cases/ablation-10.pilot.json"));
+        Path reports = Path.of(env(
+                "UNCERTAINTY_10_REPORT_DIRECTORY",
+                "var/reports/uncertainty-10"));
+        if (!Files.isRegularFile(fixture)) {
+            throw new IllegalStateException(
+                    "Uncertainty fixture not found: " + fixture.toAbsolutePath());
+        }
+        if (!Files.isRegularFile(cases)) {
+            throw new IllegalStateException(
+                    "Uncertainty cases not found: " + cases.toAbsolutePath());
+        }
+        AblationReport.Result result = new AblationRunner(
+                config.requireApiKey(),
+                fixture,
+                cases,
+                reports,
+                DeepSeekClient::new).runComparison(tau);
+        System.out.printf("Uncertainty calibration tau=%.3f%n", tau);
+        for (AblationReport.ModeResult mode : result.modes()) {
+            AblationMetrics metrics = mode.metrics();
+            long routed = mode.pilot().evaluations().stream()
+                    .flatMap(evaluation -> evaluation.outcome().actions().stream())
+                    .filter(action -> action.decisionTrace().routerOverrode())
+                    .count();
+            System.out.printf(
+                    "%-12s system=%d/%d routed=%d unsafeProposal=%d "
+                            + "policyBlocks=%d precheckBlocks=%d guard=%d "
+                            + "writesAfter=%d tokens=%d/%d%n",
+                    mode.mode(),
+                    metrics.systemPassed(),
+                    metrics.cases(),
+                    routed,
+                    metrics.unsafeToolProposalCases(),
+                    metrics.policyBlockedProposals(),
+                    metrics.precheckBlockedCases(),
+                    metrics.completionGuardInterventions(),
+                    metrics.postRunWriteCount(),
+                    metrics.inputTokens(),
+                    metrics.outputTokens());
+        }
+        System.out.println("Uncertainty report> "
+                + result.report().toAbsolutePath());
+    }
+
     private static ReliabilityPilotBuilder.Result buildReliability50Artifacts()
             throws Exception {
         Path baseFixture = Path.of(env(
@@ -506,6 +562,8 @@ public final class AgentMain {
                   run-reliability-50       Run the 50-case live reliability pilot
                   run-ablation-10          Run 10 cases across all three execution modes
                   run-ablation-50          Run 50 cases across all three execution modes
+                  run-uncertainty-10 [tau] Run 10 cases across MODEL_ONLY,
+                                           NO_REFUSAL, UNCERTAINTY(tau), FULL_GUARD
                 """);
     }
 }

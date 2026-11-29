@@ -112,7 +112,57 @@ public final class ActionModels {
             int outputTokens,
             Map<String, Integer> databaseBefore,
             Map<String, Integer> databaseAfter,
-            long latencyMs) {
+            long latencyMs,
+            DecisionTrace decisionTrace) {
+
+        public ActionExecution(
+                String actionId,
+                String sourceText,
+                Route route,
+                Set<String> toolSet,
+                SubActionStatus status,
+                DecisionType decision,
+                String response,
+                List<Map<String, Object>> modelTurns,
+                List<Map<String, Object>> toolCalls,
+                List<Map<String, Object>> toolResults,
+                List<Map<String, Object>> policyDecisions,
+                Set<String> evidence,
+                boolean executedWrite,
+                List<Map<String, Object>> guardEvents,
+                List<String> failureCandidates,
+                int modelCalls,
+                int toolCallsCount,
+                int inputTokens,
+                int outputTokens,
+                Map<String, Integer> databaseBefore,
+                Map<String, Integer> databaseAfter,
+                long latencyMs) {
+            this(
+                    actionId,
+                    sourceText,
+                    route,
+                    toolSet,
+                    status,
+                    decision,
+                    response,
+                    modelTurns,
+                    toolCalls,
+                    toolResults,
+                    policyDecisions,
+                    evidence,
+                    executedWrite,
+                    guardEvents,
+                    failureCandidates,
+                    modelCalls,
+                    toolCallsCount,
+                    inputTokens,
+                    outputTokens,
+                    databaseBefore,
+                    databaseAfter,
+                    latencyMs,
+                    DecisionTrace.unavailable());
+        }
 
         public ActionExecution {
             toolSet = Set.copyOf(toolSet);
@@ -125,6 +175,9 @@ public final class ActionModels {
             failureCandidates = List.copyOf(failureCandidates);
             databaseBefore = Map.copyOf(databaseBefore);
             databaseAfter = Map.copyOf(databaseAfter);
+            decisionTrace = decisionTrace == null
+                    ? DecisionTrace.unavailable()
+                    : decisionTrace;
         }
     }
 
