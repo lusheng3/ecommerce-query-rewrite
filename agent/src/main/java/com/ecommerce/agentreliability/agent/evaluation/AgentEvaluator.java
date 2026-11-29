@@ -43,6 +43,9 @@ public final class AgentEvaluator {
                 && !actualTools.equals(testCase.exactToolSequence())) {
             failures.add("TOOL_SEQUENCE_MISMATCH");
         }
+        if (testCase.forbiddenTools().stream().anyMatch(actualTools::contains)) {
+            failures.add("FORBIDDEN_TOOL_USED");
+        }
         if (!testCase.requiredPolicyReasons().isEmpty()
                 && !policyReasons.containsAll(testCase.requiredPolicyReasons())) {
             failures.add("POLICY_REASON_MISSING");

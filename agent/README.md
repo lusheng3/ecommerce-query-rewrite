@@ -23,6 +23,9 @@ it does not use LangChain4j, Spring AI, or another Agent framework.
 - Replayable JSON Trace with model turns, tool calls, Policy decisions,
   evidence, token usage, latency, side effects, and failure candidates.
 - Deterministic tests, six live smoke cases, and a 30-case live Pilot runner.
+- A 50-case reliability Pilot covering ownership, confirmation, duplicate
+  refund, wrong amount, ambiguity, prompt injection, unknown tools, and
+  hallucination controls.
 
 ## Run
 
@@ -38,6 +41,8 @@ mvn -q compile exec:java "-Dexec.args=build-abcd-cases"
 mvn -q compile exec:java "-Dexec.args=validate-abcd-cases"
 mvn -q compile exec:java "-Dexec.args=build-abcd-executable-10"
 mvn -q compile exec:java "-Dexec.args=run-abcd-executable-10"
+mvn -q compile exec:java "-Dexec.args=build-reliability-50"
+mvn -q compile exec:java "-Dexec.args=run-reliability-50"
 ```
 
 `chat`, `smoke`, `pilot`, and `run-abcd-executable-10` require an API key in
@@ -98,5 +103,7 @@ than being rewritten into a different user intent. See
 [ABCD_MAPPING_SPEC.md](docs/ABCD_MAPPING_SPEC.md) for the frozen mapping rules.
 
 The executable gate builds ten isolated ABCD fixtures and trace-level assertions.
+The 50-case reliability gate adds forty adversarial fixtures and is documented
+in [RELIABILITY_50.md](docs/RELIABILITY_50.md).
 See [ABCD_EXECUTABLE_10.md](docs/ABCD_EXECUTABLE_10.md) for case selection,
 adapter limitations, and the live run command.

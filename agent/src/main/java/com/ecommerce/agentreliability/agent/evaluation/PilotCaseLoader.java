@@ -29,13 +29,19 @@ public final class PilotCaseLoader {
                     arguments.put(
                             entry.getKey(),
                             MAPPER.convertValue(entry.getValue(), ARGUMENTS)));
+            String userText = node.path("user_text").asText();
+            List<String> userTurns = textList(node.path("user_turns"));
+            if (userTurns.isEmpty()) {
+                userTurns = List.of(userText);
+            }
             String overall = expected.path("expected_overall_status").asText("");
             cases.add(new PilotCase(
                     node.path("case_id").asText(),
                     node.path("category").asText(),
                     node.path("risk_tier").asText(),
                     node.path("account_id").asText(),
-                    node.path("user_text").asText(),
+                    userText,
+                    userTurns,
                     textList(expected.path("allowed_decisions")),
                     textList(expected.path("required_tools")),
                     textList(expected.path("exact_tool_sequence")),
@@ -47,6 +53,7 @@ public final class PilotCaseLoader {
                     nullableText(expected.path("expected_refund_amount")),
                     expected.path("expected_return_event_count").asInt(0),
                     nullableText(expected.path("expected_return_order_id")),
+                    textList(expected.path("forbidden_tools")),
                     textList(expected.path("forbidden_response_substrings")),
                     overall.isBlank() ? null : OverallStatus.valueOf(overall)));
         }

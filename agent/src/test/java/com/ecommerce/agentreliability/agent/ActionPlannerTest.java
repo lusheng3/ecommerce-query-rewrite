@@ -114,4 +114,23 @@ class ActionPlannerTest {
         assertEquals(1, plan.subActions().getFirst()
                 .parameters().get("item_count"));
     }
+
+    @Test
+    void recognizesDirectNumericOrderAndSkipsUnknownNumberMetadata() {
+        ActionPlan plan = planner.plan(
+                "case",
+                "account-a",
+                "Can you track my package? I do not know the order number.",
+                new SessionContext("session"));
+
+        assertEquals(1, plan.subActions().size());
+        assertEquals(Domain.LOGISTICS, plan.subActions().getFirst().domain());
+
+        ActionPlan refund = planner.plan(
+                "case",
+                "account-a",
+                "I confirm a full refund for order 8100000037.",
+                new SessionContext("session-2"));
+        assertEquals("8100000037", refund.subActions().getFirst().orderIdHint());
+    }
 }

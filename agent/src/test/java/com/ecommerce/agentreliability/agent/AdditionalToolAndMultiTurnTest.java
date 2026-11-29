@@ -86,6 +86,56 @@ class AdditionalToolAndMultiTurnTest {
         }
     }
 
+    @Test
+    void confirmedWriteWithoutToolEvidenceIsRepairedBeforeCompleting() throws Exception {
+        Path database = temporary.resolve("write-evidence-repair.db");
+        SandboxBuilder.build(Path.of("fixtures/sandbox.json"), database);
+        ScriptedLlmClient llm = new ScriptedLlmClient(
+                finalAction("A1", "EXECUTE", "I will process the return."),
+                tool("A1", "get_order_detail", "{\"order_id\":\"order-a\"}"),
+                tool("A1", "create_return",
+                        "{\"order_id\":\"order-a\",\"reason\":\"defective\",\"item_count\":1}"),
+                finalAction("A1", "EXECUTE", "The return was created."));
+        try (SandboxRepository repository = new SandboxRepository(database.toString())) {
+            AgentRuntime runtime = new AgentRuntime(
+                    config(database), llm, repository);
+            AgentOutcome outcome = runtime.runTurn(
+                    "write-evidence-repair",
+                    "account-a",
+                    "I confirm a return for order-a because it is defective.",
+                    new SessionContext("write-evidence-repair-session"));
+
+            assertEquals(OverallStatus.COMPLETED, outcome.status());
+            assertEquals(1, outcome.sideEffects().get("return_events"));
+            assertTrue(outcome.actions().getFirst().failureCandidates()
+                    .contains("WRITE_EVIDENCE_MISSING"));
+        }
+    }
+
+    @Test
+    void readQueryWithoutToolEvidenceIsRetried() throws Exception {
+        Path database = temporary.resolve("read-evidence-repair.db");
+        SandboxBuilder.build(Path.of("fixtures/sandbox.json"), database);
+        ScriptedLlmClient llm = new ScriptedLlmClient(
+                finalAction("A1", "EXECUTE", "Let me look that up."),
+                tool("A1", "get_logistics", "{\"order_id\":\"order-a\"}"),
+                finalAction("A1", "EXECUTE", "The parcel is marked delivered."));
+        try (SandboxRepository repository = new SandboxRepository(database.toString())) {
+            AgentRuntime runtime = new AgentRuntime(
+                    config(database), llm, repository);
+            AgentOutcome outcome = runtime.runTurn(
+                    "read-evidence-repair",
+                    "account-a",
+                    "Where is order-a?",
+                    new SessionContext("read-evidence-repair-session"));
+
+            assertEquals(OverallStatus.COMPLETED, outcome.status());
+            assertEquals(1, outcome.toolCalls());
+            assertTrue(outcome.actions().getFirst().failureCandidates()
+                    .contains("READ_EVIDENCE_MISSING"));
+        }
+    }
+
     private void assertToolPath(
             String name,
             String userText,

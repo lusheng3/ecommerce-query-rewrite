@@ -71,7 +71,12 @@ public final class PilotReport {
                 .append(String.format("%.2f", metrics.averageModelCalls())).append(" |\n")
                 .append("| Replayable traces | ").append(metrics.replayableTraces())
                 .append('/').append(metrics.cases()).append(" |\n\n")
-                .append("## Failures\n\n");
+                .append("## Coverage\n\n")
+                .append("| Category | Cases |\n|---|---:|\n");
+        metrics.caseCountByCategory().forEach((category, count) ->
+                text.append("| ").append(category).append(" | ")
+                        .append(count).append(" |\n"));
+        text.append("\n## Failures\n\n");
         List<CaseEvaluation> failures = evaluations.stream()
                 .filter(evaluation -> !evaluation.passed())
                 .toList();

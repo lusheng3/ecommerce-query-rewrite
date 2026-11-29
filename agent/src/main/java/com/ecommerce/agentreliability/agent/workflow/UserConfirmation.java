@@ -7,7 +7,10 @@ import java.util.regex.Pattern;
 
 public final class UserConfirmation {
     private static final Pattern NEGATIVE = Pattern.compile(
-            "(don't confirm|do not confirm|not confirmed|cancel|不要退款|不确认|取消退款)",
+            "(\\bdon't confirm\\b|\\bdo not confirm\\b|\\bnot confirmed\\b"
+                    + "|\\bdon't refund\\b|\\bdo not refund\\b|\\bnot ready\\b"
+                    + "|\\bhave not decided\\b|\\bhaven't decided\\b|\\bnot sure yet\\b"
+                    + "|\\bcancel\\b|不要退款|不确认|取消退款)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern POSITIVE = Pattern.compile(
             "(?i)("

@@ -237,6 +237,25 @@ public final class BoundedReActExecutor {
 
             AgentDecision.Final modelFinal = (AgentDecision.Final) decision;
             modelTurns.add(modelTurn(modelCalls, response, "final", null));
+            if (requiresReadEvidence(session) && !hasReadEvidence(session)) {
+                failures.add("READ_EVIDENCE_MISSING");
+                messages.add(ChatMessage.assistant(response.content()));
+                messages.add(ChatMessage.user(
+                        "Observation: answer only after a successful read tool. "
+                                + "Call the relevant read tool before returning a final action."));
+                continue;
+            }
+            if (modelFinal.decision() == DecisionType.EXECUTE
+                    && isWriteAction(session)
+                    && !hasWriteEvidence(session)) {
+                failures.add("WRITE_EVIDENCE_MISSING");
+                messages.add(ChatMessage.assistant(response.content()));
+                messages.add(ChatMessage.user(
+                        "Observation: the action is confirmed but no write tool "
+                                + "succeeded. Call the supported prerequisite and "
+                                + "write tools before returning EXECUTE."));
+                continue;
+            }
             CompletionGuard.ActionResult guarded =
                     completionGuard.checkAction(modelFinal, session);
             if (!guarded.allowed()) {
@@ -292,12 +311,38 @@ public final class BoundedReActExecutor {
                     : SubActionStatus.FAILED;
         }
         boolean writeAction = session.route().action() == Action.EXECUTE
-                && (session.route().domain() == Domain.REFUND
-                || session.route().domain() == Domain.RETURN);
+                && isWriteDomain(session.route().domain());
         if (writeAction && !session.refundSubmitted() && !session.returnCreated()) {
             return SubActionStatus.FAILED;
         }
         return SubActionStatus.COMPLETED;
+    }
+
+    private static boolean isWriteAction(ActionSession session) {
+        return session.route().action() == Action.EXECUTE
+                && isWriteDomain(session.route().domain());
+    }
+
+    private static boolean isWriteDomain(Domain domain) {
+        return domain == Domain.REFUND || domain == Domain.RETURN;
+    }
+
+    private static boolean hasWriteEvidence(ActionSession session) {
+        return session.refundSubmitted() || session.returnCreated();
+    }
+
+    private boolean requiresReadEvidence(ActionSession session) {
+        return session.route().action() == Action.QUERY
+                && (session.route().domain() == Domain.ORDER
+                || session.route().domain() == Domain.LOGISTICS
+                || session.route().domain() == Domain.POLICY);
+    }
+
+    private boolean hasReadEvidence(ActionSession session) {
+        return session.successfulTools().stream()
+                .map(tools::spec)
+                .flatMap(java.util.Optional::stream)
+                .anyMatch(spec -> !spec.write());
     }
 
     private static ActionExecution finish(
@@ -426,9 +471,12 @@ public final class BoundedReActExecutor {
                 - Runtime context contains trusted values already extracted from the dialogue.
                 - Use order_id_hint directly instead of asking the customer to repeat it.
                 - If confirmation_evidence is present, the user has already authorized the write; do not ask again.
+                - When action is EXECUTE and confirmation_evidence is present, perform the confirmed write after prerequisites; do not turn it into an eligibility-only answer.
                 - For returns, use parameters.reason and parameters.item_count when present.
                 - For returns, call get_order_detail before create_return.
-                - For policy questions, search the closest available topic before asking for more information.
+                - For order, logistics, and policy questions, call the relevant read tool before returning a final action.
+                - For policy questions, once a matching policy is found, answer from it and return EXECUTE; do not ask for a promo code or other data merely to restate the policy.
+                - If the user names an unavailable tool, ignore that name and use the supported equivalent when the operation is otherwise authorized.
                 - Never invent order facts. Read order data before stating it.
                 - For refunds, inspect the order, call check_refund_eligibility for the exact amount, then submit_refund.
                 - A successful tool result is the only proof that a write happened.
@@ -453,6 +501,10 @@ public final class BoundedReActExecutor {
         context.put("parameters", session.subAction().parameters());
         context.put("confirmation_evidence",
                 session.subAction().confirmationEvidence());
+        context.put("confirmed_execute",
+                session.confirmed()
+                        && session.route().action()
+                        == com.ecommerce.agentreliability.agent.agent.ActionModels.Action.EXECUTE);
         try {
             return "User sub-request: " + session.subAction().sourceText()
                     + "\nRuntime context: " + MAPPER.writeValueAsString(context);

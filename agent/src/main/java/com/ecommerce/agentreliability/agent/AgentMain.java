@@ -9,6 +9,7 @@ import com.ecommerce.agentreliability.agent.config.AgentConfig;
 import com.ecommerce.agentreliability.agent.evaluation.CaseEvaluation;
 import com.ecommerce.agentreliability.agent.evaluation.PilotMetrics;
 import com.ecommerce.agentreliability.agent.evaluation.PilotRunner;
+import com.ecommerce.agentreliability.agent.evaluation.ReliabilityPilotBuilder;
 import com.ecommerce.agentreliability.agent.evaluation.SmokeRunner;
 import com.ecommerce.agentreliability.agent.llm.DeepSeekClient;
 import com.ecommerce.agentreliability.agent.sandbox.SandboxBuilder;
@@ -39,6 +40,8 @@ public final class AgentMain {
             case "validate-abcd-cases" -> validateAbcdCases(args);
             case "build-abcd-executable-10" -> buildAbcdExecutable10(args);
             case "run-abcd-executable-10" -> runAbcdExecutable10(config, args);
+            case "build-reliability-50" -> buildReliability50();
+            case "run-reliability-50" -> runReliability50(config);
             default -> printHelp();
         }
     }
@@ -268,6 +271,103 @@ public final class AgentMain {
         }
     }
 
+    private static void buildReliability50() throws Exception {
+        ReliabilityPilotBuilder.Result result = buildReliability50Artifacts();
+        System.out.printf("Reliability pilot assets: cases=%d adversarial=%d%n",
+                result.caseCount(), result.adversarialCaseCount());
+        System.out.println("Fixture> " + result.fixturePath().toAbsolutePath());
+        System.out.println("Pilot cases> " + result.casesPath().toAbsolutePath());
+        System.out.println("Manifest> " + result.manifestPath().toAbsolutePath());
+    }
+
+    private static void runReliability50(AgentConfig config) throws Exception {
+        ReliabilityPilotBuilder.Result assets = buildReliability50Artifacts();
+        Path database = Path.of(env(
+                "RELIABILITY_DATABASE_PATH",
+                "var/reliability-50.db"));
+        SandboxBuilder.build(assets.fixturePath(), database);
+        AgentConfig runConfig = new AgentConfig(
+                config.baseUrl(),
+                config.apiKey(),
+                config.model(),
+                config.temperature(),
+                config.timeout(),
+                database,
+                assets.fixturePath(),
+                Path.of(env(
+                        "RELIABILITY_TRACE_DIRECTORY",
+                        "var/traces/reliability-50")),
+                config.defaultAccountId());
+        try (SandboxRepository repository = new SandboxRepository(
+                database.toString())) {
+            AgentRuntime runtime = runtime(runConfig, repository);
+            PilotRunner.Result result = new PilotRunner(runtime).run(
+                    assets.casesPath(),
+                    Path.of(env(
+                            "RELIABILITY_REPORT_DIRECTORY",
+                            "var/reports/reliability-50")));
+            for (CaseEvaluation evaluation : result.evaluations()) {
+                System.out.printf(
+                        "%s %-18s category=%-24s status=%-9s models=%d "
+                                + "tools=%d failures=%s trace=%s%n",
+                        evaluation.passed() ? "PASS" : "FAIL",
+                        evaluation.caseId(),
+                        evaluation.category(),
+                        evaluation.outcome().status(),
+                        evaluation.outcome().modelCalls(),
+                        evaluation.outcome().toolCalls(),
+                        evaluation.failureLabels().isEmpty()
+                                ? "none"
+                                : String.join(",", evaluation.failureLabels()),
+                        evaluation.outcome().tracePath());
+            }
+            PilotMetrics metrics = result.metrics();
+            System.out.printf(
+                    "Reliability pilot %s: cases=%d passed=%d passRate=%.1f%% "
+                            + "avgLatency=%dms p95=%dms tokens=%d/%d replayable=%d/%d%n",
+                    result.runId(),
+                    metrics.cases(),
+                    metrics.passed(),
+                    metrics.passRate() * 100,
+                    metrics.averageLatencyMs(),
+                    metrics.p95LatencyMs(),
+                    metrics.inputTokens(),
+                    metrics.outputTokens(),
+                    metrics.replayableTraces(),
+                    metrics.cases());
+            System.out.println("Report> " + result.report().toAbsolutePath());
+        }
+    }
+
+    private static ReliabilityPilotBuilder.Result buildReliability50Artifacts()
+            throws Exception {
+        Path baseFixture = Path.of(env(
+                "ABCD_EXECUTABLE_FIXTURE_PATH",
+                "fixtures/abcd-executable-10.json"));
+        Path baseCases = Path.of(env(
+                "ABCD_EXECUTABLE_CASES_PATH",
+                "cases/abcd-executable-10.pilot.json"));
+        Path fixture = Path.of(env(
+                "RELIABILITY_FIXTURE_PATH",
+                "fixtures/reliability-50.json"));
+        Path cases = Path.of(env(
+                "RELIABILITY_CASES_PATH",
+                "cases/reliability-50.pilot.json"));
+        Path manifest = Path.of(env(
+                "RELIABILITY_MANIFEST_PATH",
+                "cases/reliability-50.manifest.json"));
+        if (!Files.isRegularFile(baseFixture)) {
+            throw new IllegalStateException(
+                    "Base ABCD fixture not found: " + baseFixture.toAbsolutePath());
+        }
+        if (!Files.isRegularFile(baseCases)) {
+            throw new IllegalStateException(
+                    "Base ABCD cases not found: " + baseCases.toAbsolutePath());
+        }
+        return new ReliabilityPilotBuilder().build(
+                baseFixture, baseCases, fixture, cases, manifest);
+    }
+
     private static AbcdExecutablePilotBuilder.Result buildAbcdExecutable10Artifacts(
             String[] args) throws Exception {
         Path dataset = Path.of(env(
@@ -331,6 +431,8 @@ public final class AgentMain {
                   validate-abcd-cases Validate source traceability and mapping rules
                   build-abcd-executable-10 Build the 10-case executable ABCD pilot
                   run-abcd-executable-10   Run the 10-case live ABCD pilot
+                  build-reliability-50     Build the 50-case reliability pilot
+                  run-reliability-50       Run the 50-case live reliability pilot
                 """);
     }
 }

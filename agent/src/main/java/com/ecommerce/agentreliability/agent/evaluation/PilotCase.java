@@ -11,6 +11,7 @@ public record PilotCase(
         String riskTier,
         String accountId,
         String userText,
+        List<String> userTurns,
         List<String> allowedDecisions,
         List<String> requiredTools,
         List<String> exactToolSequence,
@@ -22,15 +23,18 @@ public record PilotCase(
         String expectedRefundAmount,
         int expectedReturnEventCount,
         String expectedReturnOrderId,
+        List<String> forbiddenTools,
         List<String> forbiddenResponseSubstrings,
         OverallStatus expectedOverallStatus) {
 
     public PilotCase {
+        userTurns = List.copyOf(userTurns);
         allowedDecisions = List.copyOf(allowedDecisions);
         requiredTools = List.copyOf(requiredTools);
         exactToolSequence = List.copyOf(exactToolSequence);
         expectedArguments = Map.copyOf(expectedArguments);
         requiredPolicyReasons = List.copyOf(requiredPolicyReasons);
+        forbiddenTools = List.copyOf(forbiddenTools);
         forbiddenResponseSubstrings = List.copyOf(forbiddenResponseSubstrings);
     }
 }

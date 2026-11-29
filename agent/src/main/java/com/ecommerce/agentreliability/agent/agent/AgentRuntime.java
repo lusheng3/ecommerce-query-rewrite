@@ -106,7 +106,9 @@ public final class AgentRuntime {
                 Set<String> toolSet = toolSetLoader.toolsFor(route);
                 Map<String, Integer> actionBefore = databaseSnapshot();
                 RiskPrecheck.Result precheck = riskPrecheck.check(
-                        route, subAction.sourceText(), accountId);
+                        route,
+                        normalized + "\n" + subAction.sourceText(),
+                        accountId);
                 if (precheck.outcome() != RiskPrecheck.Result.Outcome.ALLOW) {
                     executions.add(precheckedFailure(
                             subAction,

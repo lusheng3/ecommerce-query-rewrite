@@ -30,11 +30,18 @@ public final class PilotRunner {
         for (PilotCase testCase : cases) {
             SessionContext context = new SessionContext(
                     "pilot-" + testCase.caseId());
-            AgentOutcome outcome = runtime.runTurn(
-                    testCase.caseId(),
-                    testCase.accountId(),
-                    testCase.userText(),
-                    context);
+            AgentOutcome outcome = null;
+            for (String userTurn : testCase.userTurns()) {
+                outcome = runtime.runTurn(
+                        testCase.caseId(),
+                        testCase.accountId(),
+                        userTurn,
+                        context);
+            }
+            if (outcome == null) {
+                throw new IllegalArgumentException(
+                        "Pilot case has no user turns: " + testCase.caseId());
+            }
             evaluations.add(evaluator.evaluate(testCase, outcome));
         }
         PilotMetrics metrics = PilotMetrics.calculate(evaluations);

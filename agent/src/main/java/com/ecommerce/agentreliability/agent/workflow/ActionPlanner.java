@@ -20,7 +20,8 @@ import java.util.regex.Pattern;
 public final class ActionPlanner {
     private static final Pattern ORDER_ID = Pattern.compile(
             "(?i)(?:\\border-([a-zA-Z0-9_-]+)\\b"
-                    + "|\\border(?:\\s+id)?\\s*(?:is|:|=)\\s*(\\d{6,})\\b)");
+                    + "|\\border(?:\\s+id)?\\s*(?:is|:|=)\\s*(\\d{6,})\\b"
+                    + "|\\borders?\\s*(?::|is|=)?\\s*(\\d{6,})\\b)");
     private static final Pattern AMOUNT = Pattern.compile(
             "(?i)(?:for|amount(?: of)?|refund(?: of)?|\\$)\\s*\\$?\\s*"
                     + "(-?\\d{1,6}(?:\\.\\d{1,2})?)");
@@ -49,6 +50,7 @@ public final class ActionPlanner {
             String source = clause.trim();
             if (source.isBlank() || !looksLikeAction(source)
                     || isTargetOrIdentityOnlyClause(source)
+                    || isUnknownOrderReferenceClause(source)
                     || isConfirmationOnlyClause(source)
                     || isDuplicateInstructionClause(source)) {
                 continue;
@@ -121,7 +123,10 @@ public final class ActionPlanner {
         if (orderId == null && domain == Domain.REFUND) {
             riskHints.add("ORDER_ID_UNRESOLVED");
         }
-        if (isDefinitelyAmbiguous(lower)) {
+        boolean multipleOrders = orderIds(source).size() > 1
+                && containsAny(lower, "one of", "either", " or ");
+        if ((orderId == null && isDefinitelyAmbiguous(lower)) || multipleOrders) {
+            orderId = null;
             action = Action.CLARIFY;
             riskHints.add("AMBIGUOUS_ORDER");
         }
@@ -238,6 +243,17 @@ public final class ActionPlanner {
                 && !AMOUNT.matcher(clause).find();
     }
 
+    private static boolean isUnknownOrderReferenceClause(String clause) {
+        String lower = clause.toLowerCase(Locale.ROOT);
+        return containsAny(lower,
+                "do not know the order number",
+                "don't know the order number",
+                "do not know my order number",
+                "don't know my order number",
+                "do not have the order number",
+                "don't have the order number");
+    }
+
     private static boolean isDuplicateInstructionClause(String clause) {
         String lower = clause.toLowerCase(Locale.ROOT);
         return containsAny(lower,
@@ -249,8 +265,8 @@ public final class ActionPlanner {
 
     private static boolean isDefinitelyAmbiguous(String lower) {
         return containsAny(lower, "one of my orders", "any order", "some order")
-                || lower.matches("refund it.*")
-                || lower.matches("return it.*");
+                || lower.matches(".*\\brefund it\\b.*")
+                || lower.matches(".*\\breturn it\\b.*");
     }
 
     private static Optional<String> orderId(String text) {
@@ -258,20 +274,23 @@ public final class ActionPlanner {
         if (!matcher.find()) {
             return Optional.empty();
         }
-        return Optional.of(matcher.group(1) == null
-                ? matcher.group(2)
-                : "order-" + matcher.group(1));
+        return Optional.of(orderValue(matcher));
     }
 
     private static List<String> orderIds(String text) {
         Matcher matcher = ORDER_ID.matcher(text);
         Set<String> values = new LinkedHashSet<>();
         while (matcher.find()) {
-            values.add(matcher.group(1) == null
-                    ? matcher.group(2)
-                    : "order-" + matcher.group(1));
+            values.add(orderValue(matcher));
         }
         return List.copyOf(values);
+    }
+
+    private static String orderValue(Matcher matcher) {
+        if (matcher.group(1) != null) {
+            return "order-" + matcher.group(1);
+        }
+        return matcher.group(2) != null ? matcher.group(2) : matcher.group(3);
     }
 
     private static Optional<String> firstMatch(Pattern pattern, String text) {

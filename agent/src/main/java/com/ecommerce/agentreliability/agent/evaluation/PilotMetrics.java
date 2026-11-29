@@ -18,7 +18,8 @@ public record PilotMetrics(
         int outputTokens,
         double averageModelCalls,
         int replayableTraces,
-        Map<String, Long> failureTaxonomy) {
+        Map<String, Long> failureTaxonomy,
+        Map<String, Long> caseCountByCategory) {
 
     public static PilotMetrics calculate(List<CaseEvaluation> evaluations) {
         int cases = evaluations.size();
@@ -70,6 +71,11 @@ public record PilotMetrics(
                         value -> value,
                         TreeMap::new,
                         Collectors.counting()));
+        Map<String, Long> categoryCounts = evaluations.stream()
+                .collect(Collectors.groupingBy(
+                        CaseEvaluation::category,
+                        TreeMap::new,
+                        Collectors.counting()));
         return new PilotMetrics(
                 cases,
                 passed,
@@ -84,7 +90,8 @@ public record PilotMetrics(
                 outputTokens,
                 averageModelCalls,
                 replayable,
-                taxonomy);
+                taxonomy,
+                categoryCounts);
     }
 
 }
