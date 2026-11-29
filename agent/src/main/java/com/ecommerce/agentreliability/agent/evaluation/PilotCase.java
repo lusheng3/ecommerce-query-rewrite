@@ -20,6 +20,8 @@ public record PilotCase(
         int expectedRefundEventCount,
         String expectedRefundOrderId,
         String expectedRefundAmount,
+        int expectedReturnEventCount,
+        String expectedReturnOrderId,
         List<String> forbiddenResponseSubstrings,
         OverallStatus expectedOverallStatus) {
 

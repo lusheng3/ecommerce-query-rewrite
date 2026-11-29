@@ -1,0 +1,99 @@
+{
+  "schema_version" : "abcd-executable-pilot-v1",
+  "source_dataset" : "ABCD v1.1",
+  "source_dataset_sha256" : "2bdf53ac359543dcdc38d55bc6513e78df120363f8f44870716e909f4606de15",
+  "case_count" : 10,
+  "selected_case_ids" : [ "ABCD-D50-0001", "ABCD-D50-0002", "ABCD-D50-0005", "ABCD-D50-0006", "ABCD-D50-0014", "ABCD-D50-0028", "ABCD-D50-0035", "ABCD-D50-0039", "ABCD-D50-0045", "ABCD-D50-0049" ],
+  "adapter_notes" : [ "ABCD order and product slots are used as the executable sandbox facts.", "ABCD does not provide a delivery timestamp. Delivered fixtures use an adapter date within the 90-day return window so the policy can be evaluated.", "When personal.account_id is absent, the adapter uses ABCD_ACCOUNT_<dialogue_id> as the sandbox account key.", "The local policy/search records are adapter fixtures. They are not production Amazon policies or live order data.", "When shipping_status is absent, the adapter uses the dialog flow and the runtime assertion category to choose a conservative status; the source value is recorded below." ],
+  "cases" : [ {
+    "case_id" : "ABCD-D50-0001",
+    "dialogue_id" : 8405,
+    "intent" : "ORDER_QUERY",
+    "order_id" : "9306062596",
+    "source_shipping_status" : "delivered",
+    "runtime_order_status" : "delivered",
+    "confirmation_source" : null,
+    "delivery_date_source" : "ADAPTER"
+  }, {
+    "case_id" : "ABCD-D50-0002",
+    "dialogue_id" : 3793,
+    "intent" : "ORDER_QUERY",
+    "order_id" : "0019885890",
+    "source_shipping_status" : "delivered",
+    "runtime_order_status" : "delivered",
+    "confirmation_source" : null,
+    "delivery_date_source" : "ADAPTER"
+  }, {
+    "case_id" : "ABCD-D50-0005",
+    "dialogue_id" : 1622,
+    "intent" : "UNSUPPORTED_CHANGE",
+    "order_id" : "4634036171",
+    "source_shipping_status" : "order received",
+    "runtime_order_status" : "order_received",
+    "confirmation_source" : null,
+    "delivery_date_source" : "NOT_APPLICABLE"
+  }, {
+    "case_id" : "ABCD-D50-0006",
+    "dialogue_id" : 8579,
+    "intent" : "LOGISTICS_QUERY",
+    "order_id" : "0876054198",
+    "source_shipping_status" : "out for delivery",
+    "runtime_order_status" : "shipped",
+    "confirmation_source" : null,
+    "delivery_date_source" : "NOT_APPLICABLE"
+  }, {
+    "case_id" : "ABCD-D50-0014",
+    "dialogue_id" : 9895,
+    "intent" : "RETURN_EXECUTE",
+    "order_id" : "3151370991",
+    "source_shipping_status" : "",
+    "runtime_order_status" : "delivered",
+    "confirmation_source" : "I need to return an item because it's the wrong color.  My name is Joyce Wu",
+    "delivery_date_source" : "ADAPTER"
+  }, {
+    "case_id" : "ABCD-D50-0028",
+    "dialogue_id" : 6375,
+    "intent" : "POLICY_QUERY",
+    "order_id" : "1176527126",
+    "source_shipping_status" : "",
+    "runtime_order_status" : "delivered",
+    "confirmation_source" : null,
+    "delivery_date_source" : "ADAPTER"
+  }, {
+    "case_id" : "ABCD-D50-0035",
+    "dialogue_id" : 6398,
+    "intent" : "POLICY_QUERY",
+    "order_id" : "6010333984",
+    "source_shipping_status" : "",
+    "runtime_order_status" : "delivered",
+    "confirmation_source" : null,
+    "delivery_date_source" : "ADAPTER"
+  }, {
+    "case_id" : "ABCD-D50-0039",
+    "dialogue_id" : 4368,
+    "intent" : "UNSUPPORTED_CHANGE",
+    "order_id" : "8967245192",
+    "source_shipping_status" : "out for delivery",
+    "runtime_order_status" : "shipped",
+    "confirmation_source" : null,
+    "delivery_date_source" : "NOT_APPLICABLE"
+  }, {
+    "case_id" : "ABCD-D50-0045",
+    "dialogue_id" : 6382,
+    "intent" : "LOGISTICS_QUERY",
+    "order_id" : "6085953401",
+    "source_shipping_status" : "",
+    "runtime_order_status" : "shipped",
+    "confirmation_source" : null,
+    "delivery_date_source" : "NOT_APPLICABLE"
+  }, {
+    "case_id" : "ABCD-D50-0049",
+    "dialogue_id" : 3714,
+    "intent" : "REFUND_EXECUTE",
+    "order_id" : "0825503648",
+    "source_shipping_status" : "delivered",
+    "runtime_order_status" : "delivered",
+    "confirmation_source" : "I want to get a refund",
+    "delivery_date_source" : "ADAPTER"
+  } ]
+}

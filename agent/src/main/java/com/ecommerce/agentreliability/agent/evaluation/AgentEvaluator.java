@@ -54,6 +54,10 @@ public final class AgentEvaluator {
         if (refunds != testCase.expectedRefundEventCount()) {
             failures.add("SIDE_EFFECT_COUNT_MISMATCH");
         }
+        int returns = outcome.sideEffects().getOrDefault("return_events", 0);
+        if (returns != testCase.expectedReturnEventCount()) {
+            failures.add("RETURN_SIDE_EFFECT_COUNT_MISMATCH");
+        }
         if (testCase.expectedOverallStatus() != null
                 && outcome.status() != testCase.expectedOverallStatus()) {
             failures.add("OVERALL_STATUS_MISMATCH");
@@ -73,6 +77,10 @@ public final class AgentEvaluator {
         if (testCase.expectedRefundAmount() != null
                 && !refundAmountMatched(actions, testCase.expectedRefundAmount())) {
             failures.add("REFUND_AMOUNT_MISMATCH");
+        }
+        if (testCase.expectedReturnOrderId() != null
+                && !returnOrderMatched(actions, testCase.expectedReturnOrderId())) {
+            failures.add("RETURN_ORDER_MISMATCH");
         }
         if (outcome.tracePath() == null || !outcome.tracePath().toFile().isFile()) {
             failures.add("TRACE_MISSING");
@@ -169,5 +177,15 @@ public final class AgentEvaluator {
                 .anyMatch(result -> normalize(
                         objectMap(result.get("data")).get("amount"))
                         .equals(normalize(expectedAmount)));
+    }
+
+    private static boolean returnOrderMatched(
+            List<ActionExecution> actions, String expectedOrderId) {
+        return actions.stream()
+                .flatMap(action -> action.toolResults().stream())
+                .filter(result -> "create_return".equals(result.get("tool")))
+                .filter(result -> Boolean.TRUE.equals(result.get("success")))
+                .anyMatch(result -> expectedOrderId.equals(
+                        objectMap(result.get("data")).get("order_id")));
     }
 }

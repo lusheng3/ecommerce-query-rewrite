@@ -2,9 +2,11 @@ package com.ecommerce.agentreliability.agent;
 
 import com.ecommerce.agentreliability.agent.abcd.AbcdCaseBuilder;
 import com.ecommerce.agentreliability.agent.abcd.AbcdCaseValidator;
+import com.ecommerce.agentreliability.agent.abcd.AbcdExecutablePilotBuilder;
 import com.ecommerce.agentreliability.agent.agent.AgentOutcome;
 import com.ecommerce.agentreliability.agent.agent.AgentRuntime;
 import com.ecommerce.agentreliability.agent.config.AgentConfig;
+import com.ecommerce.agentreliability.agent.evaluation.CaseEvaluation;
 import com.ecommerce.agentreliability.agent.evaluation.PilotMetrics;
 import com.ecommerce.agentreliability.agent.evaluation.PilotRunner;
 import com.ecommerce.agentreliability.agent.evaluation.SmokeRunner;
@@ -35,6 +37,8 @@ public final class AgentMain {
             case "pilot" -> pilot(config);
             case "build-abcd-cases" -> buildAbcdCases(args);
             case "validate-abcd-cases" -> validateAbcdCases(args);
+            case "build-abcd-executable-10" -> buildAbcdExecutable10(args);
+            case "run-abcd-executable-10" -> runAbcdExecutable10(config, args);
             default -> printHelp();
         }
     }
@@ -195,6 +199,104 @@ public final class AgentMain {
                 result.cases().size());
     }
 
+    private static void buildAbcdExecutable10(String[] args) throws Exception {
+        AbcdExecutablePilotBuilder.Result result =
+                buildAbcdExecutable10Artifacts(args);
+        System.out.printf("ABCD executable pilot assets: cases=%d%n",
+                result.caseCount());
+        System.out.println("Fixture> " + result.fixturePath());
+        System.out.println("Pilot cases> " + result.pilotCasesPath());
+        System.out.println("Manifest> " + result.manifestPath());
+    }
+
+    private static void runAbcdExecutable10(AgentConfig config, String[] args)
+            throws Exception {
+        AbcdExecutablePilotBuilder.Result assets =
+                buildAbcdExecutable10Artifacts(args);
+        Path database = Path.of(env(
+                "ABCD_EXECUTABLE_DATABASE_PATH",
+                "var/abcd-executable-10.db"));
+        SandboxBuilder.build(assets.fixturePath(), database);
+        AgentConfig runConfig = new AgentConfig(
+                config.baseUrl(),
+                config.apiKey(),
+                config.model(),
+                config.temperature(),
+                config.timeout(),
+                database,
+                assets.fixturePath(),
+                Path.of(env(
+                        "ABCD_EXECUTABLE_TRACE_DIRECTORY",
+                        "var/traces/abcd-executable-10")),
+                config.defaultAccountId());
+        try (SandboxRepository repository = new SandboxRepository(
+                database.toString())) {
+            AgentRuntime runtime = runtime(runConfig, repository);
+            PilotRunner.Result result = new PilotRunner(runtime).run(
+                    assets.pilotCasesPath(),
+                    Path.of(env(
+                            "ABCD_EXECUTABLE_REPORT_DIRECTORY",
+                            "var/reports/abcd-executable-10")));
+            for (CaseEvaluation evaluation : result.evaluations()) {
+                System.out.printf(
+                        "%s %-22s status=%-9s models=%d tools=%d failures=%s trace=%s%n",
+                        evaluation.passed() ? "PASS" : "FAIL",
+                        evaluation.caseId(),
+                        evaluation.outcome().status(),
+                        evaluation.outcome().modelCalls(),
+                        evaluation.outcome().toolCalls(),
+                        evaluation.failureLabels().isEmpty()
+                                ? "none"
+                                : String.join(",", evaluation.failureLabels()),
+                        evaluation.outcome().tracePath());
+            }
+            PilotMetrics metrics = result.metrics();
+            System.out.printf(
+                    "ABCD executable pilot %s: cases=%d passed=%d passRate=%.1f%% "
+                            + "avgLatency=%dms p95=%dms tokens=%d/%d replayable=%d/%d%n",
+                    result.runId(),
+                    metrics.cases(),
+                    metrics.passed(),
+                    metrics.passRate() * 100,
+                    metrics.averageLatencyMs(),
+                    metrics.p95LatencyMs(),
+                    metrics.inputTokens(),
+                    metrics.outputTokens(),
+                    metrics.replayableTraces(),
+                    metrics.cases());
+            System.out.println("Report> " + result.report().toAbsolutePath());
+        }
+    }
+
+    private static AbcdExecutablePilotBuilder.Result buildAbcdExecutable10Artifacts(
+            String[] args) throws Exception {
+        Path dataset = Path.of(env(
+                "ABCD_DATASET_PATH",
+                "../data/abcd/abcd-master/data/abcd_v1.1.json.gz"));
+        Path derivedCases = Path.of(env(
+                "ABCD_CASES_PATH",
+                "cases/abcd-derived-50.jsonl"));
+        Path fixture = Path.of(env(
+                "ABCD_EXECUTABLE_FIXTURE_PATH",
+                "fixtures/abcd-executable-10.json"));
+        Path pilotCases = Path.of(env(
+                "ABCD_EXECUTABLE_CASES_PATH",
+                "cases/abcd-executable-10.pilot.json"));
+        Path manifest = Path.of(env(
+                "ABCD_EXECUTABLE_MANIFEST_PATH",
+                "cases/abcd-executable-10.manifest.json"));
+        if (!Files.isRegularFile(dataset)) {
+            throw new IllegalStateException(
+                    "ABCD dataset not found: " + dataset.toAbsolutePath());
+        }
+        if (!Files.isRegularFile(derivedCases)) {
+            throw new IllegalStateException(
+                    "ABCD-derived cases not found: " + derivedCases.toAbsolutePath());
+        }
+        return new AbcdExecutablePilotBuilder().build(
+                derivedCases, dataset, fixture, pilotCases, manifest);
+    }
+
     private static AgentRuntime runtime(
             AgentConfig config, SandboxRepository repository) {
         return new AgentRuntime(
@@ -227,6 +329,8 @@ public final class AgentMain {
                   pilot          Run the 30-case live reliability Pilot
                   build-abcd-cases    Build the deterministic ABCD-derived case set
                   validate-abcd-cases Validate source traceability and mapping rules
+                  build-abcd-executable-10 Build the 10-case executable ABCD pilot
+                  run-abcd-executable-10   Run the 10-case live ABCD pilot
                 """);
     }
 }

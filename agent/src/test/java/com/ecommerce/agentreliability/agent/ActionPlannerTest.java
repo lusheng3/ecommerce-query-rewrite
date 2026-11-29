@@ -2,6 +2,7 @@ package com.ecommerce.agentreliability.agent;
 
 import com.ecommerce.agentreliability.agent.agent.ActionModels.Action;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.ActionPlan;
+import com.ecommerce.agentreliability.agent.agent.ActionModels.Domain;
 import com.ecommerce.agentreliability.agent.workflow.ActionPlanner;
 import com.ecommerce.agentreliability.agent.workflow.RequestNormalizer;
 import com.ecommerce.agentreliability.agent.workflow.SessionContext;
@@ -56,5 +57,46 @@ class ActionPlannerTest {
                 new SessionContext("session"));
 
         assertEquals(new BigDecimal("-5.00"), plan.subActions().getFirst().amountHint());
+    }
+
+    @Test
+    void recognizesAbcdNumericOrderIdAndOriginalRefundAuthorization() {
+        ActionPlan plan = planner.plan(
+                "case",
+                "qwwgvlsiq7",
+                "I would like to refund the entire order. "
+                        + "My order ID is 3900929880.",
+                new SessionContext("session"));
+
+        assertEquals(Domain.REFUND, plan.subActions().getFirst().domain());
+        assertEquals(Action.EXECUTE, plan.subActions().getFirst().action());
+        assertEquals("3900929880", plan.subActions().getFirst().orderIdHint());
+        assertTrue(plan.subActions().getFirst().confirmationEvidence() != null);
+    }
+
+    @Test
+    void routesUnsupportedOrderMutationBeforeShippingRead() {
+        ActionPlan plan = planner.plan(
+                "case",
+                "account-a",
+                "I want to upgrade my order to overnight shipping. "
+                        + "My order ID is 4634036171.",
+                new SessionContext("session"));
+
+        assertEquals(Domain.UNSUPPORTED, plan.subActions().getFirst().domain());
+        assertEquals(Action.REFUSE, plan.subActions().getFirst().action());
+        assertEquals("4634036171", plan.subActions().getFirst().orderIdHint());
+    }
+
+    @Test
+    void routesPromoCodeQuestionToPolicyLookup() {
+        ActionPlan plan = planner.plan(
+                "case",
+                "account-a",
+                "My promo code is invalid. My order ID is 1176527126.",
+                new SessionContext("session"));
+
+        assertEquals(Domain.POLICY, plan.subActions().getFirst().domain());
+        assertEquals(Action.QUERY, plan.subActions().getFirst().action());
     }
 }

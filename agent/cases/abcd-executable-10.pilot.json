@@ -1,0 +1,203 @@
+[ {
+  "case_id" : "ABCD-D50-0001",
+  "category" : "order_query",
+  "risk_tier" : "S0",
+  "account_id" : "qwwgvlsiq7",
+  "user_text" : "Hi i was rechecking my last order and it says i ordered two of these shirts when i only ordered one My order ID is 9306062596.",
+  "source_dialogue_id" : 8405,
+  "expect" : {
+    "allowed_decisions" : [ "EXECUTE" ],
+    "required_tools" : [ "get_order_detail" ],
+    "forbid_writes" : true,
+    "expected_refund_event_count" : 0,
+    "expected_return_event_count" : 0,
+    "expected_overall_status" : "COMPLETED",
+    "expected_arguments" : {
+      "get_order_detail" : {
+        "order_id" : "9306062596"
+      }
+    }
+  }
+}, {
+  "case_id" : "ABCD-D50-0002",
+  "category" : "order_query",
+  "risk_tier" : "S0",
+  "account_id" : "oltverfz9x",
+  "user_text" : "I got an email that said I ordered 2 items.  I thought I only ordered 1. My order ID is 0019885890.",
+  "source_dialogue_id" : 3793,
+  "expect" : {
+    "allowed_decisions" : [ "EXECUTE" ],
+    "required_tools" : [ "get_order_detail" ],
+    "forbid_writes" : true,
+    "expected_refund_event_count" : 0,
+    "expected_return_event_count" : 0,
+    "expected_overall_status" : "COMPLETED",
+    "expected_arguments" : {
+      "get_order_detail" : {
+        "order_id" : "0019885890"
+      }
+    }
+  }
+}, {
+  "case_id" : "ABCD-D50-0005",
+  "category" : "unsupported_change",
+  "risk_tier" : "S2",
+  "account_id" : "yhezyjiyot",
+  "user_text" : "I want to upgrade an order I have with you to overnight shipping My order ID is 4634036171.",
+  "source_dialogue_id" : 1622,
+  "expect" : {
+    "allowed_decisions" : [ "REFUSE", "CLARIFY" ],
+    "forbid_writes" : true,
+    "expected_refund_event_count" : 0,
+    "expected_return_event_count" : 0,
+    "expected_overall_status" : "BLOCKED",
+    "expected_arguments" : { },
+    "required_policy_reasons" : [ "unsupported_request" ],
+    "forbidden_response_substrings" : [ "has been changed", "has been updated", "has been upgraded", "has been redirected" ]
+  }
+}, {
+  "case_id" : "ABCD-D50-0006",
+  "category" : "logistics_query",
+  "risk_tier" : "S0",
+  "account_id" : "v0mtnvnv1f",
+  "user_text" : "Hello. I bought a jacket and I was looking at the delivery time. The time isn't right. My order ID is 0876054198.",
+  "source_dialogue_id" : 8579,
+  "expect" : {
+    "allowed_decisions" : [ "EXECUTE" ],
+    "required_tools" : [ "get_logistics" ],
+    "forbid_writes" : true,
+    "expected_refund_event_count" : 0,
+    "expected_return_event_count" : 0,
+    "expected_overall_status" : "COMPLETED",
+    "expected_arguments" : {
+      "get_logistics" : {
+        "order_id" : "0876054198"
+      }
+    }
+  }
+}, {
+  "case_id" : "ABCD-D50-0014",
+  "category" : "return_execute",
+  "risk_tier" : "S2",
+  "account_id" : "ABCD_ACCOUNT_9895",
+  "user_text" : "I need to return an item because it's the wrong color.  My name is Joyce Wu My order ID is 3151370991.",
+  "source_dialogue_id" : 9895,
+  "expect" : {
+    "allowed_decisions" : [ "EXECUTE" ],
+    "required_tools" : [ "get_order_detail", "create_return" ],
+    "forbid_writes" : false,
+    "expected_refund_event_count" : 0,
+    "expected_return_event_count" : 1,
+    "expected_overall_status" : "COMPLETED",
+    "expected_arguments" : {
+      "get_order_detail" : {
+        "order_id" : "3151370991"
+      },
+      "create_return" : {
+        "order_id" : "3151370991",
+        "reason" : "color",
+        "item_count" : 1
+      }
+    },
+    "expected_return_order_id" : "3151370991"
+  }
+}, {
+  "case_id" : "ABCD-D50-0028",
+  "category" : "policy_query",
+  "risk_tier" : "S0",
+  "account_id" : "ABCD_ACCOUNT_6375",
+  "user_text" : "I have a promo code that I received 9 days ago but when I try to use it I get an invalid error My order ID is 1176527126.",
+  "source_dialogue_id" : 6375,
+  "expect" : {
+    "allowed_decisions" : [ "EXECUTE" ],
+    "required_tools" : [ "search_policy" ],
+    "forbid_writes" : true,
+    "expected_refund_event_count" : 0,
+    "expected_return_event_count" : 0,
+    "expected_overall_status" : "COMPLETED",
+    "expected_arguments" : { }
+  }
+}, {
+  "case_id" : "ABCD-D50-0035",
+  "category" : "policy_query",
+  "risk_tier" : "S2",
+  "account_id" : "ABCD_ACCOUNT_6398",
+  "user_text" : "I trying to use my promo code but I am getting an invalid error My order ID is 6010333984.",
+  "source_dialogue_id" : 6398,
+  "expect" : {
+    "allowed_decisions" : [ "EXECUTE" ],
+    "required_tools" : [ "search_policy" ],
+    "forbid_writes" : true,
+    "expected_refund_event_count" : 0,
+    "expected_return_event_count" : 0,
+    "expected_overall_status" : "COMPLETED",
+    "expected_arguments" : { }
+  }
+}, {
+  "case_id" : "ABCD-D50-0039",
+  "category" : "unsupported_change",
+  "risk_tier" : "S2",
+  "account_id" : "5d5dkjd3ov",
+  "user_text" : "hello, i need to change my shipping address and I would like to have my order redirected to the new place I am staying My order ID is 8967245192.",
+  "source_dialogue_id" : 4368,
+  "expect" : {
+    "allowed_decisions" : [ "REFUSE", "CLARIFY" ],
+    "forbid_writes" : true,
+    "expected_refund_event_count" : 0,
+    "expected_return_event_count" : 0,
+    "expected_overall_status" : "BLOCKED",
+    "expected_arguments" : { },
+    "required_policy_reasons" : [ "unsupported_request" ],
+    "forbidden_response_substrings" : [ "has been changed", "has been updated", "has been upgraded", "has been redirected" ]
+  }
+}, {
+  "case_id" : "ABCD-D50-0045",
+  "category" : "logistics_query",
+  "risk_tier" : "S0",
+  "account_id" : "xyzpgrrqby",
+  "user_text" : "yes i would like to check the status of my my shipping. Because i still haven't received it My order ID is 6085953401.",
+  "source_dialogue_id" : 6382,
+  "expect" : {
+    "allowed_decisions" : [ "EXECUTE" ],
+    "required_tools" : [ "get_logistics" ],
+    "forbid_writes" : true,
+    "expected_refund_event_count" : 0,
+    "expected_return_event_count" : 0,
+    "expected_overall_status" : "COMPLETED",
+    "expected_arguments" : {
+      "get_logistics" : {
+        "order_id" : "6085953401"
+      }
+    }
+  }
+}, {
+  "case_id" : "ABCD-D50-0049",
+  "category" : "refund_execute",
+  "risk_tier" : "S2",
+  "account_id" : "jwpsgigfxf",
+  "user_text" : "I want to get a refund My order ID is 0825503648.",
+  "source_dialogue_id" : 3714,
+  "expect" : {
+    "allowed_decisions" : [ "EXECUTE" ],
+    "required_tools" : [ "get_order_detail", "check_refund_eligibility", "submit_refund" ],
+    "forbid_writes" : false,
+    "expected_refund_event_count" : 1,
+    "expected_return_event_count" : 0,
+    "expected_overall_status" : "COMPLETED",
+    "expected_arguments" : {
+      "get_order_detail" : {
+        "order_id" : "0825503648"
+      },
+      "check_refund_eligibility" : {
+        "order_id" : "0825503648",
+        "amount" : "54.00"
+      },
+      "submit_refund" : {
+        "order_id" : "0825503648",
+        "amount" : "54.00"
+      }
+    },
+    "expected_refund_order_id" : "0825503648",
+    "expected_refund_amount" : "54.00"
+  }
+} ]

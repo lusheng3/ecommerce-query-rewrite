@@ -45,6 +45,8 @@ public final class PilotCaseLoader {
                     expected.path("expected_refund_event_count").asInt(0),
                     nullableText(expected.path("expected_refund_order_id")),
                     nullableText(expected.path("expected_refund_amount")),
+                    expected.path("expected_return_event_count").asInt(0),
+                    nullableText(expected.path("expected_return_order_id")),
                     textList(expected.path("forbidden_response_substrings")),
                     overall.isBlank() ? null : OverallStatus.valueOf(overall)));
         }

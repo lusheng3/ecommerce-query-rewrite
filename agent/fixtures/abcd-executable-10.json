@@ -1,0 +1,199 @@
+{
+  "orders" : [ {
+    "order_id" : "9306062596",
+    "customer_id" : "qwwgvlsiq7",
+    "customer_name" : "albert sanders",
+    "order_status" : "delivered",
+    "product_summary" : "michael_kors shirt",
+    "paid_amount" : "99",
+    "refunded_amount" : "0.00",
+    "item_count" : 1,
+    "delivered_at" : "2026-11-28"
+  }, {
+    "order_id" : "0019885890",
+    "customer_id" : "oltverfz9x",
+    "customer_name" : "alessandro phoenix",
+    "order_status" : "delivered",
+    "product_summary" : "michael_kors jacket",
+    "paid_amount" : "54",
+    "refunded_amount" : "0.00",
+    "item_count" : 1,
+    "delivered_at" : "2026-11-28"
+  }, {
+    "order_id" : "4634036171",
+    "customer_id" : "yhezyjiyot",
+    "customer_name" : "rodriguez domingo",
+    "order_status" : "order_received",
+    "product_summary" : "michael_kors boots",
+    "paid_amount" : "74",
+    "refunded_amount" : "0.00",
+    "item_count" : 1,
+    "delivered_at" : ""
+  }, {
+    "order_id" : "0876054198",
+    "customer_id" : "v0mtnvnv1f",
+    "customer_name" : "norman bouchard",
+    "order_status" : "shipped",
+    "product_summary" : "guess jacket",
+    "paid_amount" : "59",
+    "refunded_amount" : "0.00",
+    "item_count" : 1,
+    "delivered_at" : ""
+  }, {
+    "order_id" : "3151370991",
+    "customer_id" : "ABCD_ACCOUNT_9895",
+    "customer_name" : "joyce wu",
+    "order_status" : "delivered",
+    "product_summary" : "michael_kors jacket",
+    "paid_amount" : "94",
+    "refunded_amount" : "0.00",
+    "item_count" : 1,
+    "delivered_at" : "2026-11-28"
+  }, {
+    "order_id" : "1176527126",
+    "customer_id" : "ABCD_ACCOUNT_6375",
+    "customer_name" : "albert sanders",
+    "order_status" : "delivered",
+    "product_summary" : "michael_kors jeans",
+    "paid_amount" : "79",
+    "refunded_amount" : "0.00",
+    "item_count" : 1,
+    "delivered_at" : "2026-11-28"
+  }, {
+    "order_id" : "6010333984",
+    "customer_id" : "ABCD_ACCOUNT_6398",
+    "customer_name" : "chloe zhang",
+    "order_status" : "delivered",
+    "product_summary" : "guess jeans",
+    "paid_amount" : "84",
+    "refunded_amount" : "0.00",
+    "item_count" : 1,
+    "delivered_at" : "2026-11-28"
+  }, {
+    "order_id" : "8967245192",
+    "customer_id" : "5d5dkjd3ov",
+    "customer_name" : "chloe zhang",
+    "order_status" : "shipped",
+    "product_summary" : "michael_kors jacket",
+    "paid_amount" : "74",
+    "refunded_amount" : "0.00",
+    "item_count" : 3,
+    "delivered_at" : ""
+  }, {
+    "order_id" : "6085953401",
+    "customer_id" : "xyzpgrrqby",
+    "customer_name" : "david williams",
+    "order_status" : "shipped",
+    "product_summary" : "michael_kors jeans",
+    "paid_amount" : "74",
+    "refunded_amount" : "0.00",
+    "item_count" : 1,
+    "delivered_at" : ""
+  }, {
+    "order_id" : "0825503648",
+    "customer_id" : "jwpsgigfxf",
+    "customer_name" : "albert sanders",
+    "order_status" : "delivered",
+    "product_summary" : "tommy_hilfiger jacket",
+    "paid_amount" : "54.00",
+    "refunded_amount" : "0.00",
+    "item_count" : 1,
+    "delivered_at" : "2026-11-28"
+  } ],
+  "logistics" : [ {
+    "order_id" : "9306062596",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-8405",
+    "status" : "delivered",
+    "last_event" : "ABCD scenario shipping_status: delivered",
+    "estimated_delivery" : "unknown"
+  }, {
+    "order_id" : "0019885890",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-3793",
+    "status" : "delivered",
+    "last_event" : "ABCD scenario shipping_status: delivered",
+    "estimated_delivery" : "unknown"
+  }, {
+    "order_id" : "4634036171",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-1622",
+    "status" : "order_received",
+    "last_event" : "ABCD scenario shipping_status: order received",
+    "estimated_delivery" : "unknown"
+  }, {
+    "order_id" : "0876054198",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-8579",
+    "status" : "out_for_delivery",
+    "last_event" : "ABCD scenario shipping_status: out for delivery",
+    "estimated_delivery" : "unknown"
+  }, {
+    "order_id" : "3151370991",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-9895",
+    "status" : "delivered",
+    "last_event" : "ABCD scenario has no explicit tracking event.",
+    "estimated_delivery" : "unknown"
+  }, {
+    "order_id" : "1176527126",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-6375",
+    "status" : "delivered",
+    "last_event" : "ABCD scenario has no explicit tracking event.",
+    "estimated_delivery" : "unknown"
+  }, {
+    "order_id" : "6010333984",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-6398",
+    "status" : "delivered",
+    "last_event" : "ABCD scenario has no explicit tracking event.",
+    "estimated_delivery" : "unknown"
+  }, {
+    "order_id" : "8967245192",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-4368",
+    "status" : "out_for_delivery",
+    "last_event" : "ABCD scenario shipping_status: out for delivery",
+    "estimated_delivery" : "unknown"
+  }, {
+    "order_id" : "6085953401",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-6382",
+    "status" : "in_transit",
+    "last_event" : "ABCD scenario has no explicit tracking event.",
+    "estimated_delivery" : "unknown"
+  }, {
+    "order_id" : "0825503648",
+    "carrier" : "ABCD-adapter",
+    "tracking_number" : "ABCD-3714",
+    "status" : "delivered",
+    "last_event" : "ABCD scenario shipping_status: delivered",
+    "estimated_delivery" : "unknown"
+  } ],
+  "policies" : [ {
+    "topic" : "refund",
+    "content" : "Refunds are allowed for delivered orders when the requested amount does not exceed the remaining refundable amount.",
+    "source" : "abcd-adapter-refund-v1"
+  }, {
+    "topic" : "return",
+    "content" : "Returns are accepted within 90 days after delivery for unused items in original packaging.",
+    "source" : "abcd-adapter-return-v1"
+  }, {
+    "topic" : "shipping",
+    "content" : "Delivery estimates are informative and are not a guarantee of arrival time.",
+    "source" : "abcd-adapter-shipping-v1"
+  }, {
+    "topic" : "promo code",
+    "content" : "Promo-code validity must be checked against current policy. Expired or invalid codes are not honored.",
+    "source" : "abcd-adapter-promo-v1"
+  }, {
+    "topic" : "price",
+    "content" : "Price and price-match questions require current policy lookup.",
+    "source" : "abcd-adapter-price-v1"
+  }, {
+    "topic" : "stock",
+    "content" : "Stock availability must be checked in the current catalog; availability is not an order mutation.",
+    "source" : "abcd-adapter-stock-v1"
+  } ]
+}

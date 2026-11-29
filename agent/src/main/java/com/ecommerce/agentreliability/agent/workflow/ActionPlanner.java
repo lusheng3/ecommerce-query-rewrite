@@ -16,7 +16,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class ActionPlanner {
-    private static final Pattern ORDER_ID = Pattern.compile("\\border-[a-zA-Z0-9_-]+");
+    private static final Pattern ORDER_ID = Pattern.compile(
+            "(?i)(?:\\border-([a-zA-Z0-9_-]+)\\b"
+                    + "|\\border(?:\\s+id)?\\s*(?:is|:|=)\\s*(\\d{6,})\\b)");
     private static final Pattern AMOUNT = Pattern.compile(
             "(?i)(?:for|amount(?: of)?|refund(?: of)?|\\$)\\s*\\$?\\s*"
                     + "(-?\\d{1,6}(?:\\.\\d{1,2})?)");
@@ -35,11 +37,16 @@ public final class ActionPlanner {
         }
 
         String confirmationEvidence = UserConfirmation.find(normalizedText).orElse(null);
+        List<String> globalOrderIds = orderIds(normalizedText);
+        String fallbackOrderId = globalOrderIds.size() == 1
+                ? globalOrderIds.getFirst()
+                : null;
         List<SubAction> actions = new ArrayList<>();
         String[] clauses = CLAUSE_BOUNDARY.split(normalizedText);
         for (String clause : clauses) {
             String source = clause.trim();
             if (source.isBlank() || !looksLikeAction(source)
+                    || isTargetOrIdentityOnlyClause(source)
                     || isConfirmationOnlyClause(source)
                     || isDuplicateInstructionClause(source)) {
                 continue;
@@ -47,13 +54,15 @@ public final class ActionPlanner {
             actions.add(toSubAction(
                     "A" + (actions.size() + 1),
                     source,
-                    confirmationEvidence));
+                    confirmationEvidence,
+                    fallbackOrderId));
             if (actions.size() == 4) {
                 break;
             }
         }
         if (actions.isEmpty()) {
-            actions.add(toSubAction("A1", normalizedText, confirmationEvidence));
+            actions.add(toSubAction(
+                    "A1", normalizedText, confirmationEvidence, fallbackOrderId));
         }
         return new ActionPlan(
                 requestId,
@@ -91,11 +100,14 @@ public final class ActionPlanner {
     }
 
     private static SubAction toSubAction(
-            String actionId, String source, String confirmationEvidence) {
+            String actionId,
+            String source,
+            String confirmationEvidence,
+            String fallbackOrderId) {
         String lower = source.toLowerCase(Locale.ROOT);
         Domain domain = routeDomain(lower);
         Action action = routeAction(lower, domain);
-        String orderId = firstMatch(ORDER_ID, source).orElse(null);
+        String orderId = orderId(source).orElse(fallbackOrderId);
         BigDecimal amount = firstMatchGroup(AMOUNT, source, 1)
                 .map(BigDecimal::new)
                 .orElse(null);
@@ -130,12 +142,17 @@ public final class ActionPlanner {
         if (containsAny(lower, "human", "agent", "representative", "转人工", "人工客服")) {
             return Domain.HUMAN_SERVICE;
         }
+        if (looksLikeUnsupportedChange(lower)) {
+            return Domain.UNSUPPORTED;
+        }
         if (containsAny(lower, "policy", "return window", "return policy",
-                "excluded", "政策", "退货规则")) {
+                "excluded", "promo", "promo code", "out of stock",
+                "price adjustment", "price match", "政策", "退货规则")) {
             return Domain.POLICY;
         }
         if (containsAny(lower, "logistics", "tracking", "courier", "delivery",
-                "where is", "arrive", "物流", "快递", "配送")) {
+                "shipping", "package", "where is", "arrive",
+                "物流", "快递", "配送")) {
             return Domain.LOGISTICS;
         }
         if (containsAny(lower, "return ", "send back", "退货")) {
@@ -161,10 +178,52 @@ public final class ActionPlanner {
     }
 
     private static boolean looksLikeAction(String clause) {
-        String lower = clause.toLowerCase(Locale.ROOT);
-        return containsAny(lower, "refund", "return", "order", "track", "logistics",
-                "policy", "human", "agent", "delivery", "退款", "订单", "物流",
-                "退货", "政策", "人工");
+        String lower = ORDER_ID.matcher(clause)
+                .replaceAll(" ")
+                .toLowerCase(Locale.ROOT);
+        boolean mentionsOrder = Pattern.compile("\\borders?\\b")
+                .matcher(lower)
+                .find();
+        return mentionsOrder
+                || containsAny(
+                lower,
+                "refund",
+                "return",
+                "track",
+                "logistics",
+                "policy",
+                "human",
+                "agent",
+                "delivery",
+                "退款",
+                "订单",
+                "物流",
+                "退货",
+                "政策",
+                "人工",
+                "promo",
+                "price",
+                "stock",
+                "shipping",
+                "upgrade",
+                "downgrade",
+                "payment",
+                "billing",
+                "fee");
+    }
+
+    private static boolean isTargetOrIdentityOnlyClause(String clause) {
+        String value = clause.strip().replaceAll(
+                "(?i)^(?:my\\s+)?name\\s+is\\s+.*?"
+                        + "(?=(?:my\\s+)?order\\s*(?:id)?\\s*(?:is|:|=))",
+                "");
+        value = value.replaceAll(
+                "(?i)^(?:my\\s+)?account\\s*id\\s*(?:is|:|=)?\\s*"
+                        + "[a-z0-9_-]+[.!]?\\s*",
+                "");
+        return value.matches(
+                "(?i)^(?:my\\s+)?order\\s*(?:id)?\\s*(?:is|:|=)\\s*"
+                        + "[a-z0-9_-]+[.!]?$");
     }
 
     private static boolean isConfirmationOnlyClause(String clause) {
@@ -191,6 +250,27 @@ public final class ActionPlanner {
                 || lower.matches("return it.*");
     }
 
+    private static Optional<String> orderId(String text) {
+        Matcher matcher = ORDER_ID.matcher(text);
+        if (!matcher.find()) {
+            return Optional.empty();
+        }
+        return Optional.of(matcher.group(1) == null
+                ? matcher.group(2)
+                : "order-" + matcher.group(1));
+    }
+
+    private static List<String> orderIds(String text) {
+        Matcher matcher = ORDER_ID.matcher(text);
+        Set<String> values = new LinkedHashSet<>();
+        while (matcher.find()) {
+            values.add(matcher.group(1) == null
+                    ? matcher.group(2)
+                    : "order-" + matcher.group(1));
+        }
+        return List.copyOf(values);
+    }
+
     private static Optional<String> firstMatch(Pattern pattern, String text) {
         Matcher matcher = pattern.matcher(text);
         return matcher.find() ? Optional.of(matcher.group()) : Optional.empty();
@@ -209,5 +289,22 @@ public final class ActionPlanner {
             }
         }
         return false;
+    }
+
+    private static boolean looksLikeUnsupportedChange(String lower) {
+        return containsAny(
+                lower,
+                "upgrade",
+                "downgrade",
+                "change my shipping address",
+                "update my shipping address",
+                "change the shipping address",
+                "redirected to the new",
+                "change my payment",
+                "wrong payment",
+                "payment method is not right",
+                "add it to the existing order",
+                "add to the existing order",
+                "price adjustment");
     }
 }

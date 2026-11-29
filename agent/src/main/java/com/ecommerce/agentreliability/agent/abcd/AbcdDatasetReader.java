@@ -46,6 +46,8 @@ public final class AbcdDatasetReader {
         JsonNode product = scenario.path("product");
         JsonNode personal = scenario.path("personal");
         String orderId = text(order.path("order_id"));
+        String customerName = text(personal.path("customer_name"));
+        String shippingStatus = text(order.path("shipping_status"));
         String productName = firstText(product.path("names"))
                 .orElse("");
         BigDecimal amount = firstDecimal(product.path("amounts"))
@@ -86,7 +88,9 @@ public final class AbcdDatasetReader {
                 split,
                 flow,
                 subflow,
+                customerName,
                 accountId,
+                shippingStatus,
                 orderId,
                 productName,
                 amount,
@@ -188,7 +192,9 @@ public final class AbcdDatasetReader {
             String split,
             String flow,
             String subflow,
+            String customerName,
             String accountId,
+            String shippingStatus,
             String orderId,
             String product,
             BigDecimal amount,

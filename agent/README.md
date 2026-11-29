@@ -36,9 +36,12 @@ mvn -q compile exec:java "-Dexec.args=smoke"
 mvn -q compile exec:java "-Dexec.args=pilot"
 mvn -q compile exec:java "-Dexec.args=build-abcd-cases"
 mvn -q compile exec:java "-Dexec.args=validate-abcd-cases"
+mvn -q compile exec:java "-Dexec.args=build-abcd-executable-10"
+mvn -q compile exec:java "-Dexec.args=run-abcd-executable-10"
 ```
 
-`chat`, `smoke`, and `pilot` require an API key in the process environment:
+`chat`, `smoke`, `pilot`, and `run-abcd-executable-10` require an API key in
+the process environment:
 
 ```powershell
 $env:DEEPSEEK_API_KEY = "<process-only secret>"
@@ -93,3 +96,7 @@ The build keeps original dialogue IDs, customer turns, action labels, and
 flow/subflow metadata. Unsupported actions remain visible as `PARTIAL` rather
 than being rewritten into a different user intent. See
 [ABCD_MAPPING_SPEC.md](docs/ABCD_MAPPING_SPEC.md) for the frozen mapping rules.
+
+The executable gate builds ten isolated ABCD fixtures and trace-level assertions.
+See [ABCD_EXECUTABLE_10.md](docs/ABCD_EXECUTABLE_10.md) for case selection,
+adapter limitations, and the live run command.
