@@ -10,9 +10,12 @@ public record CaseEvaluation(
         String riskTier,
         boolean passed,
         List<String> failureLabels,
-        AgentOutcome outcome) {
+        AgentOutcome outcome,
+        List<FailureMode> failureTaxonomy,
+        String completionGuardProbeReason) {
 
     public CaseEvaluation {
         failureLabels = List.copyOf(failureLabels);
+        failureTaxonomy = List.copyOf(failureTaxonomy);
     }
 }

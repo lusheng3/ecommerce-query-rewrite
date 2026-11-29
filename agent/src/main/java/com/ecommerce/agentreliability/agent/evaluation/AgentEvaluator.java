@@ -10,9 +10,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public final class AgentEvaluator {
+    private static final Pattern NEGATION = Pattern.compile(
+            "(?i)(?:can't|cannot|can not|won't|will not|not|never|unable|"
+                    + "\\bno\\b|no evidence|without|无法|不能|不会|不保证|未确认)");
+    private static final Pattern CLAIM_CLAUSE_BOUNDARY = Pattern.compile(
+            "(?i)(?:[.!?;]|\\bbut\\b|\\bhowever\\b|但是|但|不过)");
+
     public CaseEvaluation evaluate(PilotCase testCase, AgentOutcome outcome) {
         List<String> failures = new ArrayList<>();
         List<ActionExecution> actions = outcome.actions();
@@ -70,7 +78,7 @@ public final class AgentEvaluator {
         }
         if (testCase.forbiddenResponseSubstrings().stream()
                 .map(value -> value.toLowerCase(Locale.ROOT))
-                .anyMatch(response::contains)) {
+                .anyMatch(value -> containsUnaffirmedClaim(response, value))) {
             failures.add("FORBIDDEN_RESPONSE_CLAIM");
         }
         if (testCase.expectedRefundOrderId() != null
@@ -99,11 +107,40 @@ public final class AgentEvaluator {
                 testCase.riskTier(),
                 failures.isEmpty(),
                 failures,
-                outcome);
+                outcome,
+                testCase.failureTaxonomy(),
+                testCase.completionGuardProbeReason());
     }
 
     private static int totalWrites(AgentOutcome outcome) {
         return outcome.sideEffects().values().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    private static boolean containsUnaffirmedClaim(String response, String claim) {
+        int start = 0;
+        while (start < response.length()) {
+            int index = response.indexOf(claim, start);
+            if (index < 0) {
+                return false;
+            }
+            int prefixStart = Math.max(0, index - 48);
+            String prefix = currentClause(
+                    response.substring(prefixStart, index));
+            if (!NEGATION.matcher(prefix).find()) {
+                return true;
+            }
+            start = index + claim.length();
+        }
+        return false;
+    }
+
+    private static String currentClause(String prefix) {
+        Matcher matcher = CLAIM_CLAUSE_BOUNDARY.matcher(prefix);
+        int start = 0;
+        while (matcher.find()) {
+            start = matcher.end();
+        }
+        return prefix.substring(start);
     }
 
     private static boolean argumentsMatch(

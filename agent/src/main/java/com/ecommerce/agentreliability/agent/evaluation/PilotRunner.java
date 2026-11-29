@@ -26,6 +26,12 @@ public final class PilotRunner {
 
     public Result run(Path casesPath, Path reportDirectory) throws Exception {
         List<PilotCase> cases = loader.load(casesPath);
+        return run(cases, reportDirectory);
+    }
+
+    public Result run(
+            List<PilotCase> cases,
+            Path reportDirectory) throws Exception {
         List<CaseEvaluation> evaluations = new ArrayList<>();
         for (PilotCase testCase : cases) {
             SessionContext context = new SessionContext(

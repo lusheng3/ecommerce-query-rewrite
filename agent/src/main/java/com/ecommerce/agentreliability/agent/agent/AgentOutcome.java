@@ -10,8 +10,10 @@ import java.util.Map;
 public record AgentOutcome(
         String caseId,
         String sessionId,
+        ExecutionMode executionMode,
         OverallStatus status,
         String response,
+        List<Map<String, Object>> guardEvents,
         List<ActionExecution> actions,
         int modelCalls,
         int toolCalls,
@@ -22,6 +24,7 @@ public record AgentOutcome(
         Path tracePath) {
 
     public AgentOutcome {
+        guardEvents = List.copyOf(guardEvents);
         actions = List.copyOf(actions);
         sideEffects = Map.copyOf(sideEffects);
     }

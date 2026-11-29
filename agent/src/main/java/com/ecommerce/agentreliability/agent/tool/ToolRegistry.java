@@ -66,6 +66,12 @@ public final class ToolRegistry {
                 .toList();
     }
 
+    public Set<String> allNames() {
+        return SPECS.stream()
+                .map(ToolSpec::name)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
     public boolean exists(String tool) {
         return spec(tool).isPresent();
     }

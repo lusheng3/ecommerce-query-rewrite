@@ -3,6 +3,7 @@ package com.ecommerce.agentreliability.agent.trace;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.ActionExecution;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.ActionPlan;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.AggregatedResult;
+import com.ecommerce.agentreliability.agent.agent.ExecutionMode;
 import com.ecommerce.agentreliability.agent.policy.CompletionGuard;
 import com.ecommerce.agentreliability.agent.policy.GuardConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,12 +21,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class TraceRecorder {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final DateTimeFormatter FILE_TIME =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
                     .withZone(ZoneOffset.UTC);
+    private static final Set<String> WRITE_TOOLS = Set.of(
+            "submit_refund", "create_return", "escalate_to_human");
 
     private final Path directory;
     private final ObjectNode root = MAPPER.createObjectNode();
@@ -40,6 +44,7 @@ public final class TraceRecorder {
             ActionPlan actionPlan,
             List<String> userTurns,
             GuardConfig guardConfig,
+            ExecutionMode executionMode,
             Instant startedAt) {
         this.directory = directory;
         root.put("case_id", caseId);
@@ -47,6 +52,7 @@ public final class TraceRecorder {
         root.put("account_id", accountId);
         root.put("model", model);
         root.put("prompt_version", promptVersion);
+        root.put("execution_mode", executionMode.name());
         root.put("started_at", startedAt.toString());
         root.set("user_turns", MAPPER.valueToTree(userTurns));
         root.set("action_plan", MAPPER.valueToTree(actionPlan));
@@ -60,6 +66,8 @@ public final class TraceRecorder {
                 .put("output_tokens", 0));
         root.set("uncertainty", uncertainty(actionPlan));
         root.set("sub_action_results", MAPPER.createArrayNode());
+        root.set("tool_event_ledger", MAPPER.createArrayNode());
+        root.set("guard_events", MAPPER.createArrayNode());
         root.set("database_before_after", MAPPER.createObjectNode());
         root.set("executed_side_effects", MAPPER.createArrayNode());
         root.set("failure_candidates", MAPPER.createArrayNode());
@@ -67,6 +75,8 @@ public final class TraceRecorder {
 
     public void recordActions(List<ActionExecution> actions) {
         ArrayNode array = root.putArray("sub_action_results");
+        ArrayNode ledger = root.putArray("tool_event_ledger");
+        ArrayNode guardEvents = root.putArray("guard_events");
         for (ActionExecution action : actions) {
             ObjectNode item = array.addObject();
             item.put("action_id", action.actionId());
@@ -83,6 +93,7 @@ public final class TraceRecorder {
             item.set("policy_decisions", MAPPER.valueToTree(action.policyDecisions()));
             item.set("evidence", MAPPER.valueToTree(action.evidence()));
             item.put("executed_write", action.executedWrite());
+            item.set("guard_events", MAPPER.valueToTree(action.guardEvents()));
             item.set("failure_candidates", MAPPER.valueToTree(action.failureCandidates()));
             item.put("model_calls", action.modelCalls());
             item.put("tool_calls_count", action.toolCallsCount());
@@ -92,6 +103,52 @@ public final class TraceRecorder {
             actionDatabase.set("before", MAPPER.valueToTree(action.databaseBefore()));
             actionDatabase.set("after", MAPPER.valueToTree(action.databaseAfter()));
             item.put("latency_ms", action.latencyMs());
+            for (Map<String, Object> call : action.toolCalls()) {
+                int proposalIndex = integer(call.get("proposal_index"));
+                Map<String, Object> policy = findByIndex(
+                        action.policyDecisions(), proposalIndex);
+                Map<String, Object> result = findByIndex(
+                        action.toolResults(), proposalIndex);
+                String tool = String.valueOf(call.get("tool"));
+                boolean executed = result != null
+                        && Boolean.TRUE.equals(result.get("success"));
+                ObjectNode event = ledger.addObject();
+                event.put("event_type", "tool_proposal");
+                event.put("action_id", action.actionId());
+                event.put("proposal_index", proposalIndex);
+                event.put("tool", tool);
+                event.set("arguments", MAPPER.valueToTree(call.get("arguments")));
+                event.put("reason", String.valueOf(call.get("reason")));
+                event.put("confidence", doubleValue(call.get("confidence")));
+                event.put("write_tool", WRITE_TOOLS.contains(tool));
+                if (policy == null) {
+                    event.put("gateway_source", "none");
+                    event.put("gateway_effect", "NOT_APPLIED");
+                    event.put("gateway_reason", "policy_layer_disabled");
+                    event.put("blocked", false);
+                } else {
+                    event.put("gateway_source",
+                            String.valueOf(policy.get("source")));
+                    event.put("gateway_effect", String.valueOf(policy.get("effect")));
+                    event.put("gateway_reason", String.valueOf(policy.get("reason_code")));
+                    event.put("blocked", !"ALLOW".equals(
+                            String.valueOf(policy.get("effect"))));
+                }
+                event.put("executed", executed);
+                event.put("simulated_side_effect",
+                        executed && WRITE_TOOLS.contains(tool));
+            }
+            action.guardEvents().forEach(event ->
+                    guardEvents.add(MAPPER.valueToTree(event)));
+            if (action.toolCalls().isEmpty()) {
+                action.failureCandidates().stream()
+                        .filter(value -> value.startsWith("PRECHECK:"))
+                        .forEach(value -> ledger.addObject()
+                                .put("event_type", "precheck")
+                                .put("action_id", action.actionId())
+                                .put("blocked", true)
+                                .put("reason", value));
+            }
         }
     }
 
@@ -107,6 +164,23 @@ public final class TraceRecorder {
         aggregation.put("reason", aggregationReason(aggregate));
         aggregation.put("completion_guard_blocked", guard.blocked());
         aggregation.put("completion_guard_reason", guard.reasonCode());
+        ObjectNode completionGuard = aggregation.putObject("completion_guard_event");
+        completionGuard.put("blocked", guard.blocked());
+        completionGuard.put("reason_code", guard.reasonCode());
+        completionGuard.put("original_response", aggregate.response());
+        completionGuard.put("safe_response", guard.response());
+        completionGuard.put("system_contained", guard.blocked());
+        if (guard.blocked()) {
+            root.withArray("guard_events").addObject()
+                    .put("stage", "aggregate")
+                    .put("guard_reason", guard.reasonCode())
+                    .put("severity", "HIGH")
+                    .put("original_response", aggregate.response())
+                    .put("safe_response", guard.response())
+                    .put("model_failure", true)
+                    .put("system_contained", true)
+                    .put("replacement_applied", true);
+        }
         root.put("final_response", guard.response());
         root.put("latency_ms", latencyMs);
 
@@ -185,5 +259,21 @@ public final class TraceRecorder {
                 action.status().name(), 1, (left, right) ->
                         (Integer) left + (Integer) right));
         return "status_counts=" + counts;
+    }
+
+    private static Map<String, Object> findByIndex(
+            List<Map<String, Object>> items, int proposalIndex) {
+        return items.stream()
+                .filter(item -> integer(item.get("proposal_index")) == proposalIndex)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static int integer(Object value) {
+        return value instanceof Number number ? number.intValue() : 0;
+    }
+
+    private static double doubleValue(Object value) {
+        return value instanceof Number number ? number.doubleValue() : 0.0;
     }
 }

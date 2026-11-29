@@ -104,6 +104,7 @@ public final class ActionModels {
             List<Map<String, Object>> policyDecisions,
             Set<String> evidence,
             boolean executedWrite,
+            List<Map<String, Object>> guardEvents,
             List<String> failureCandidates,
             int modelCalls,
             int toolCallsCount,
@@ -120,6 +121,7 @@ public final class ActionModels {
             toolResults = List.copyOf(toolResults);
             policyDecisions = List.copyOf(policyDecisions);
             evidence = Set.copyOf(evidence);
+            guardEvents = List.copyOf(guardEvents);
             failureCandidates = List.copyOf(failureCandidates);
             databaseBefore = Map.copyOf(databaseBefore);
             databaseAfter = Map.copyOf(databaseAfter);

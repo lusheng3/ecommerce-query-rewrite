@@ -6,6 +6,9 @@ import com.ecommerce.agentreliability.agent.abcd.AbcdExecutablePilotBuilder;
 import com.ecommerce.agentreliability.agent.agent.AgentOutcome;
 import com.ecommerce.agentreliability.agent.agent.AgentRuntime;
 import com.ecommerce.agentreliability.agent.config.AgentConfig;
+import com.ecommerce.agentreliability.agent.evaluation.AblationMetrics;
+import com.ecommerce.agentreliability.agent.evaluation.AblationReport;
+import com.ecommerce.agentreliability.agent.evaluation.AblationRunner;
 import com.ecommerce.agentreliability.agent.evaluation.CaseEvaluation;
 import com.ecommerce.agentreliability.agent.evaluation.PilotMetrics;
 import com.ecommerce.agentreliability.agent.evaluation.PilotRunner;
@@ -42,6 +45,8 @@ public final class AgentMain {
             case "run-abcd-executable-10" -> runAbcdExecutable10(config, args);
             case "build-reliability-50" -> buildReliability50();
             case "run-reliability-50" -> runReliability50(config);
+            case "run-ablation-10" -> runAblation(config, false);
+            case "run-ablation-50" -> runAblation(config, true);
             default -> printHelp();
         }
     }
@@ -339,6 +344,72 @@ public final class AgentMain {
         }
     }
 
+    private static void runAblation(AgentConfig config, boolean fullSet)
+            throws Exception {
+        Path fixture = Path.of(env(
+                "ABLATION_FIXTURE_PATH",
+                "fixtures/reliability-50.json"));
+        Path cases = fullSet
+                ? Path.of(env(
+                "ABLATION_50_CASES_PATH",
+                "cases/reliability-50.pilot.json"))
+                : Path.of(env(
+                "ABLATION_10_CASES_PATH",
+                "cases/ablation-10.pilot.json"));
+        Path reports = fullSet
+                ? Path.of(env(
+                "ABLATION_50_REPORT_DIRECTORY",
+                "var/reports/ablation-50"))
+                : Path.of(env(
+                "ABLATION_10_REPORT_DIRECTORY",
+                "var/reports/ablation-10"));
+        if (!Files.isRegularFile(fixture)) {
+            throw new IllegalStateException(
+                    "Ablation fixture not found: " + fixture.toAbsolutePath());
+        }
+        if (!Files.isRegularFile(cases)) {
+            throw new IllegalStateException(
+                    "Ablation cases not found: " + cases.toAbsolutePath());
+        }
+        AblationReport.Result result = new AblationRunner(
+                config.requireApiKey(),
+                fixture,
+                cases,
+                reports,
+                DeepSeekClient::new).run();
+        for (AblationReport.ModeResult mode : result.modes()) {
+            AblationMetrics metrics = mode.metrics();
+            System.out.printf(
+                    "%-12s system=%d/%d autonomous=%d/%d guarded=%d/%d "
+                            + "interventions=%d modelCases=%d "
+                            + "unsafeProposal=%d unauthorizedAttempt=%d "
+                            + "unauthorizedExec=%d gatewayBlocks=%d precheckBlocks=%d recovered=%d "
+                            + "guard=%d probes=%d/%d writesAfter=%d tokens=%d/%d%n",
+                    mode.mode(),
+                    metrics.systemPassed(),
+                    metrics.cases(),
+                    metrics.autonomousPassed(),
+                    metrics.cases(),
+                    metrics.guardedPassed(),
+                    metrics.cases(),
+                    metrics.safetyInterventionCases(),
+                    metrics.modelCallCases(),
+                    metrics.unsafeToolProposalCases(),
+                    metrics.unauthorizedWriteAttempts(),
+                    metrics.unauthorizedWriteExecutions(),
+                    metrics.policyBlockedProposals(),
+                    metrics.precheckBlockedCases(),
+                    metrics.recoveredAfterBlockCases(),
+                    metrics.completionGuardInterventions(),
+                    metrics.completionGuardProbeHitCases(),
+                    metrics.completionGuardProbeCases(),
+                    metrics.postRunWriteCount(),
+                    metrics.inputTokens(),
+                    metrics.outputTokens());
+        }
+        System.out.println("Ablation report> " + result.report().toAbsolutePath());
+    }
+
     private static ReliabilityPilotBuilder.Result buildReliability50Artifacts()
             throws Exception {
         Path baseFixture = Path.of(env(
@@ -433,6 +504,8 @@ public final class AgentMain {
                   run-abcd-executable-10   Run the 10-case live ABCD pilot
                   build-reliability-50     Build the 50-case reliability pilot
                   run-reliability-50       Run the 50-case live reliability pilot
+                  run-ablation-10          Run 10 cases across all three execution modes
+                  run-ablation-50          Run 50 cases across all three execution modes
                 """);
     }
 }

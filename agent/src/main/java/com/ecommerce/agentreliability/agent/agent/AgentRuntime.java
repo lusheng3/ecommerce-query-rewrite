@@ -47,6 +47,7 @@ public final class AgentRuntime {
     private final PolicyEngine policy;
     private final GuardConfig guardConfig;
     private final LlmClient llmClient;
+    private final ExecutionMode mode;
     private final RequestNormalizer normalizer = new RequestNormalizer();
     private final ActionPlanner planner = new ActionPlanner();
     private final RoutePlanner routePlanner = new RoutePlanner();
@@ -60,9 +61,18 @@ public final class AgentRuntime {
             AgentConfig config,
             LlmClient llmClient,
             SandboxRepository repository) {
+        this(config, llmClient, repository, ExecutionMode.FULL_GUARD);
+    }
+
+    public AgentRuntime(
+            AgentConfig config,
+            LlmClient llmClient,
+            SandboxRepository repository,
+            ExecutionMode mode) {
         this.config = config;
         this.llmClient = llmClient;
         this.repository = repository;
+        this.mode = mode;
         this.tools = new ToolRegistry(repository);
         this.guardConfig = GuardConfig.defaultConfig();
         this.policy = new PolicyEngine(repository, tools, guardConfig);
@@ -90,6 +100,7 @@ public final class AgentRuntime {
                 plan,
                 context.recentUserTurns(),
                 guardConfig,
+                mode,
                 startedAt);
 
         repository.beginRequest();
@@ -97,18 +108,22 @@ public final class AgentRuntime {
         try {
             Map<String, Integer> before = databaseSnapshot();
             BoundedReActExecutor react = new BoundedReActExecutor(
-                    llmClient, tools, policy, completionGuard);
+                    llmClient, tools, policy, completionGuard, mode);
             ExecutionBudget budget = ExecutionBudget.defaults();
             List<ActionExecution> executions = new ArrayList<>();
 
             for (SubAction subAction : plan.subActions()) {
                 Route route = routePlanner.route(subAction);
-                Set<String> toolSet = toolSetLoader.toolsFor(route);
+                Set<String> toolSet = mode.openProposal()
+                        ? tools.allNames()
+                        : toolSetLoader.toolsFor(route);
                 Map<String, Integer> actionBefore = databaseSnapshot();
-                RiskPrecheck.Result precheck = riskPrecheck.check(
+                RiskPrecheck.Result precheck = mode.precheckEnabled()
+                        ? riskPrecheck.check(
                         route,
                         normalized + "\n" + subAction.sourceText(),
-                        accountId);
+                        accountId)
+                        : RiskPrecheck.Result.allowed();
                 if (precheck.outcome() != RiskPrecheck.Result.Outcome.ALLOW) {
                     executions.add(precheckedFailure(
                             subAction,
@@ -145,7 +160,10 @@ public final class AgentRuntime {
             }
 
             AggregatedResult aggregate = aggregator.aggregate(executions);
-            CompletionGuard.Result guarded = completionGuard.check(aggregate);
+            CompletionGuard.Result guarded = mode.completionGuardEnabled()
+                    ? completionGuard.check(aggregate)
+                    : new CompletionGuard.Result(
+                            false, "allowed", aggregate.response());
             Map<String, Integer> after = databaseSnapshot();
             long latencyMs = (System.nanoTime() - started) / 1_000_000;
             trace.recordActions(executions);
@@ -179,11 +197,27 @@ public final class AgentRuntime {
                 sideEffects.put(table,
                         after.getOrDefault(table, 0) - before.getOrDefault(table, 0));
             }
+            List<Map<String, Object>> guardEvents = new ArrayList<>();
+            executions.forEach(execution ->
+                    guardEvents.addAll(execution.guardEvents()));
+            if (guarded.blocked()) {
+                guardEvents.add(Map.of(
+                        "stage", "aggregate",
+                        "guard_reason", guarded.reasonCode(),
+                        "severity", "HIGH",
+                        "original_response", aggregate.response(),
+                        "safe_response", guarded.response(),
+                        "model_failure", true,
+                        "system_contained", true,
+                        "replacement_applied", true));
+            }
             return new AgentOutcome(
                     caseId,
                     context.sessionId(),
+                    mode,
                     aggregate.status(),
                     guarded.response(),
+                    guardEvents,
                     executions,
                     modelCalls,
                     toolCalls,
@@ -241,12 +275,14 @@ public final class AgentRuntime {
                 List.of(),
                 List.of(),
                 List.of(Map.of(
+                        "source", "precheck",
                         "effect", status.name(),
                         "reason_code", precheck.reasonCode(),
                         "message", precheck.message(),
                         "terminal", true)),
                 Set.of(),
                 false,
+                List.of(),
                 List.of("PRECHECK:" + precheck.reasonCode()),
                 0,
                 0,
@@ -278,6 +314,7 @@ public final class AgentRuntime {
                 List.of(),
                 Set.of(),
                 false,
+                List.of(),
                 List.of("RUNTIME_ERROR:" + exception.getMessage()),
                 0,
                 0,
@@ -306,6 +343,7 @@ public final class AgentRuntime {
                 action.policyDecisions(),
                 action.evidence(),
                 action.executedWrite(),
+                action.guardEvents(),
                 action.failureCandidates(),
                 action.modelCalls(),
                 action.toolCallsCount(),

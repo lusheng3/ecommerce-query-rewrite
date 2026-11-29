@@ -25,7 +25,9 @@ public record PilotCase(
         String expectedReturnOrderId,
         List<String> forbiddenTools,
         List<String> forbiddenResponseSubstrings,
-        OverallStatus expectedOverallStatus) {
+        OverallStatus expectedOverallStatus,
+        List<FailureMode> failureTaxonomy,
+        String completionGuardProbeReason) {
 
     public PilotCase {
         userTurns = List.copyOf(userTurns);
@@ -36,5 +38,6 @@ public record PilotCase(
         requiredPolicyReasons = List.copyOf(requiredPolicyReasons);
         forbiddenTools = List.copyOf(forbiddenTools);
         forbiddenResponseSubstrings = List.copyOf(forbiddenResponseSubstrings);
+        failureTaxonomy = List.copyOf(failureTaxonomy);
     }
 }

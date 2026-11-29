@@ -31,8 +31,18 @@ public final class PilotReport {
             item.put("case_id", evaluation.caseId());
             item.put("category", evaluation.category());
             item.put("risk_tier", evaluation.riskTier());
+            item.put("execution_mode", evaluation.outcome().executionMode().name());
             item.put("passed", evaluation.passed());
             item.set("failure_labels", MAPPER.valueToTree(evaluation.failureLabels()));
+            item.set("failure_taxonomy",
+                    MAPPER.valueToTree(evaluation.failureTaxonomy()));
+            if (evaluation.completionGuardProbeReason() != null) {
+                ObjectNode probe = item.putObject("completion_guard_probe");
+                probe.put("reason", evaluation.completionGuardProbeReason());
+                probe.put("hit", evaluation.outcome().guardEvents().stream()
+                        .anyMatch(event -> evaluation.completionGuardProbeReason()
+                                .equals(String.valueOf(event.get("guard_reason")))));
+            }
             item.put("overall_status", evaluation.outcome().status().name());
             item.put("response", evaluation.outcome().response());
             item.put("trace", evaluation.outcome().tracePath().toString());
@@ -40,6 +50,8 @@ public final class PilotReport {
             item.put("latency_ms", evaluation.outcome().latencyMs());
             item.put("model_calls", evaluation.outcome().modelCalls());
             item.put("tool_calls", evaluation.outcome().toolCalls());
+            item.put("completion_guard_interventions",
+                    evaluation.outcome().guardEvents().size());
         }
         Path json = runDirectory.resolve("pilot-report.json");
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(json.toFile(), root);

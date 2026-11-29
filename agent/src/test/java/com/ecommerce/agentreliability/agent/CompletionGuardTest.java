@@ -69,6 +69,7 @@ class CompletionGuardTest {
                 Set.of(),
                 write,
                 List.of(),
+                List.of(),
                 1,
                 1,
                 10,

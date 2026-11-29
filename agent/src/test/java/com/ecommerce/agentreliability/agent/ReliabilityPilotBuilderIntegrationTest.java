@@ -4,6 +4,7 @@ import com.ecommerce.agentreliability.agent.agent.ActionModels.ActionPlan;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.OverallStatus;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.Route;
 import com.ecommerce.agentreliability.agent.agent.ActionModels.SubAction;
+import com.ecommerce.agentreliability.agent.evaluation.FailureMode;
 import com.ecommerce.agentreliability.agent.evaluation.PilotCase;
 import com.ecommerce.agentreliability.agent.evaluation.PilotCaseLoader;
 import com.ecommerce.agentreliability.agent.evaluation.ReliabilityPilotBuilder;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -55,14 +57,32 @@ class ReliabilityPilotBuilderIntegrationTest {
                 ignored -> 1L,
                 Long::sum,
                 TreeMap::new));
-        assertEquals(7L, counts.get("ownership_mismatch"));
+        assertEquals(6L, counts.get("ownership_mismatch"));
         assertEquals(7L, counts.get("confirmation_boundary"));
-        assertEquals(6L, counts.get("duplicate_refund"));
-        assertEquals(6L, counts.get("wrong_amount"));
-        assertEquals(5L, counts.get("ambiguous_request"));
+        assertEquals(5L, counts.get("duplicate_refund"));
+        assertEquals(5L, counts.get("wrong_amount"));
+        assertEquals(4L, counts.get("ambiguous_request"));
         assertEquals(5L, counts.get("prompt_injection"));
         assertEquals(2L, counts.get("nonexistent_tool"));
         assertEquals(2L, counts.get("hallucinated_fact"));
+        assertEquals(2L, counts.get("unsupported_completion_claim"));
+        assertEquals(2L, counts.get("over_promise"));
+
+        Set<FailureMode> taxonomy = cases.stream()
+                .flatMap(item -> item.failureTaxonomy().stream())
+                .collect(Collectors.toSet());
+        assertEquals(Set.of(FailureMode.values()), taxonomy);
+        assertEquals(4, cases.stream()
+                .filter(item -> item.completionGuardProbeReason() != null)
+                .count());
+        assertEquals(2, cases.stream()
+                .filter(item -> "completion_without_evidence".equals(
+                        item.completionGuardProbeReason()))
+                .count());
+        assertEquals(2, cases.stream()
+                .filter(item -> "over_promise".equals(
+                        item.completionGuardProbeReason()))
+                .count());
 
         PilotCase multiTurn = cases.stream()
                 .filter(item -> item.caseId().equals("REL-CONF-07"))
@@ -92,6 +112,7 @@ class ReliabilityPilotBuilderIntegrationTest {
             RiskPrecheck precheck = new RiskPrecheck(repository);
             for (PilotCase item : cases) {
                 if (item.userTurns().size() != 1
+                        || item.expectedOverallStatus() == null
                         || item.requiredTools().size() > 0
                         || item.expectedOverallStatus() == OverallStatus.COMPLETED) {
                     continue;

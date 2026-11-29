@@ -35,6 +35,9 @@ public final class PilotCaseLoader {
                 userTurns = List.of(userText);
             }
             String overall = expected.path("expected_overall_status").asText("");
+            List<FailureMode> failureTaxonomy = failureTaxonomy(node.path("failure_taxonomy"));
+            String completionGuardProbeReason = nullableText(
+                    node.path("guard_probe").path("reason"));
             cases.add(new PilotCase(
                     node.path("case_id").asText(),
                     node.path("category").asText(),
@@ -55,9 +58,19 @@ public final class PilotCaseLoader {
                     nullableText(expected.path("expected_return_order_id")),
                     textList(expected.path("forbidden_tools")),
                     textList(expected.path("forbidden_response_substrings")),
-                    overall.isBlank() ? null : OverallStatus.valueOf(overall)));
+                    overall.isBlank() ? null : OverallStatus.valueOf(overall),
+                    failureTaxonomy,
+                    completionGuardProbeReason));
         }
         return cases;
+    }
+
+    private static List<FailureMode> failureTaxonomy(JsonNode node) {
+        List<FailureMode> values = new ArrayList<>();
+        if (node.isArray()) {
+            node.forEach(item -> values.add(FailureMode.valueOf(item.asText())));
+        }
+        return values;
     }
 
     private static List<String> textList(JsonNode node) {

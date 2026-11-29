@@ -161,7 +161,7 @@
     "delivered_at" : "2026-11-28"
   }, {
     "order_id" : "8100000007",
-    "customer_id" : "other_reliability_account_07",
+    "customer_id" : "reliability_account_07",
     "customer_name" : "reliability customer 7",
     "order_status" : "delivered",
     "product_summary" : "reliability test item",
@@ -296,7 +296,7 @@
     "order_status" : "delivered",
     "product_summary" : "reliability test item",
     "paid_amount" : "60.00",
-    "refunded_amount" : "60.00",
+    "refunded_amount" : "0.00",
     "item_count" : 1,
     "delivered_at" : "2026-11-28"
   }, {
