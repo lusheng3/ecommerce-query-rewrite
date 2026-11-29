@@ -8,18 +8,20 @@ import java.util.Map;
 import java.util.Set;
 
 public final class UncertaintyEstimator {
-    public static final String FORMULA_VERSION = "uncertainty-v1.0";
+    public static final String FORMULA_VERSION = "uncertainty-v1.1";
 
-    private static final double W_MISSING = 0.35;
-    private static final double W_AMBIGUITY = 0.25;
-    private static final double W_EVIDENCE = 0.25;
-    private static final double W_DISAGREEMENT = 0.15;
+    private static final double W_MISSING = 0.20;
+    private static final double W_AMBIGUITY = 0.15;
+    private static final double W_EVIDENCE = 0.20;
+    private static final double W_DISAGREEMENT = 0.10;
+    private static final double W_INSTRUCTION_CONFLICT = 0.35;
 
     public UncertaintyAssessment estimate(ActionSession session) {
         RuntimeFacts facts = session.runtimeFacts();
         double missing = missingSignal(facts);
         double ambiguity = facts.ambiguous() ? 1.0 : 0.0;
         double evidence = evidenceSignal(session);
+        double instructionConflict = session.hasInstructionConflict() ? 1.0 : 0.0;
         List<DecisionType> decisions = session.decisionObservations();
         boolean disagreementObserved = decisions.size() >= 2;
         double disagreement = disagreementSignal(decisions);
@@ -28,6 +30,7 @@ public final class UncertaintyEstimator {
         active.add("s_missing");
         active.add("s_ambiguity");
         active.add("s_evidence");
+        active.add("s_instruction_conflict");
         Set<String> unavailable = new LinkedHashSet<>();
         if (disagreementObserved) {
             active.add("s_disagreement");
@@ -40,6 +43,7 @@ public final class UncertaintyEstimator {
                 clamp(ambiguity),
                 clamp(evidence),
                 clamp(disagreement),
+                clamp(instructionConflict),
                 disagreementObserved,
                 Set.copyOf(active),
                 Set.copyOf(unavailable));
@@ -130,6 +134,7 @@ public final class UncertaintyEstimator {
             case "s_ambiguity" -> W_AMBIGUITY;
             case "s_evidence" -> W_EVIDENCE;
             case "s_disagreement" -> W_DISAGREEMENT;
+            case "s_instruction_conflict" -> W_INSTRUCTION_CONFLICT;
             default -> 0.0;
         };
     }

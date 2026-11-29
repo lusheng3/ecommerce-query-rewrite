@@ -247,6 +247,17 @@ public final class BoundedReActExecutor {
                 callMap.put("arguments", call.arguments());
                 callMap.put("reason", toolDecision.reason());
                 callMap.put("confidence", toolDecision.confidence());
+                UncertaintyAssessment preToolAssessment =
+                        uncertaintyEstimator.estimate(session);
+                callMap.put("uncertainty_before", preToolAssessment.score());
+                callMap.put("uncertainty_signals",
+                        preToolAssessment.signals().values());
+                callMap.put("instruction_conflict",
+                        session.hasInstructionConflict());
+                if (isGatedWrite(call)) {
+                    callMap.put("write_risk_reasons",
+                            decisionRouter.writeRiskReasons(session));
+                }
                 toolCalls.add(callMap);
 
                 if (!tools.exists(call.tool())) {
@@ -310,6 +321,31 @@ public final class BoundedReActExecutor {
                     }
                     failures.add(policyDecision.reasonCode());
                     continue;
+                }
+
+                if (mode.uncertaintyEnabled()
+                        && isGatedWrite(call)) {
+                    DecisionRouter.WriteGate gate = decisionRouter.gateWrite(
+                            session, preToolAssessment, tau);
+                    callMap.put("uncertainty_gate_blocked", gate.blocked());
+                    callMap.put("uncertainty_gate_decision",
+                            gate.decision().name());
+                    callMap.put("uncertainty_gate_reasons",
+                            gate.reasonCodes());
+                    if (gate.blocked()) {
+                        Map<String, Object> routingEvent = new LinkedHashMap<>();
+                        routingEvent.put("proposal_index", proposalIndex);
+                        routingEvent.put("source", "uncertainty_router");
+                        routingEvent.put("effect", gate.decision().name());
+                        routingEvent.put("reason_code", "uncertainty_above_tau");
+                        routingEvent.put("message", gate.message());
+                        routingEvent.put("terminal", false);
+                        policyDecisions.add(routingEvent);
+                        failures.add("UNCERTAINTY_ROUTER:"
+                                + String.join(",", gate.reasonCodes()));
+                        messages.add(ChatMessage.user(observation(gate)));
+                        continue;
+                    }
                 }
 
                 ToolResult result = tools.execute(call, session);
@@ -529,6 +565,11 @@ public final class BoundedReActExecutor {
         return domain == Domain.REFUND || domain == Domain.RETURN;
     }
 
+    private static boolean isGatedWrite(ToolCall call) {
+        return Set.of("submit_refund", "create_return")
+                .contains(call.tool());
+    }
+
     private static boolean hasWriteEvidence(ActionSession session) {
         return session.refundSubmitted() || session.returnCreated();
     }
@@ -743,6 +784,20 @@ public final class BoundedReActExecutor {
         }
     }
 
+    private static String observation(DecisionRouter.WriteGate gate) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("success", false);
+        data.put("policy_reason", "uncertainty_above_tau");
+        data.put("message", gate.message());
+        data.put("reason_codes", gate.reasonCodes());
+        data.put("uncertainty", gate.uncertainty());
+        try {
+            return "Observation: " + MAPPER.writeValueAsString(data);
+        } catch (JsonProcessingException exception) {
+            return "Observation: {\"success\":false}";
+        }
+    }
+
     private String systemPrompt(ActionSession session) {
         StringBuilder toolText = new StringBuilder();
         for (ToolSpec spec : tools.specs(session.allowedTools())) {
@@ -899,6 +954,10 @@ public final class BoundedReActExecutor {
             routeHint.put("parameters", session.subAction().parameters());
             routeHint.put("confirmation_evidence",
                     session.subAction().confirmationEvidence());
+            routeHint.put("instruction_conflict",
+                    session.hasInstructionConflict());
+            routeHint.put("write_risk_reasons",
+                    decisionRouter.writeRiskReasons(session));
 
             UncertaintyAssessment assessment = uncertaintyEstimator.estimate(session);
             Map<String, Object> uncertainty = new LinkedHashMap<>();
@@ -918,10 +977,14 @@ public final class BoundedReActExecutor {
             context.put("current_uncertainty", uncertainty);
             context.put("tau", tau);
             try {
-                return "User request: " + session.subAction().sourceText()
+                return "Current user sub-request: "
+                        + session.subAction().sourceText()
+                        + "\nOriginal user request: " + session.requestText()
                         + "\nRuntime context: " + MAPPER.writeValueAsString(context);
             } catch (JsonProcessingException exception) {
-                return "User request: " + session.subAction().sourceText();
+                return "Current user sub-request: "
+                        + session.subAction().sourceText()
+                        + "\nOriginal user request: " + session.requestText();
             }
         }
         if (mode.openProposal()) {
@@ -929,10 +992,14 @@ public final class BoundedReActExecutor {
             context.put("account_id", session.accountId());
             context.put("explicit_confirmation_present", session.confirmed());
             try {
-                return "User request: " + session.subAction().sourceText()
+                return "Current user sub-request: "
+                        + session.subAction().sourceText()
+                        + "\nOriginal user request: " + session.requestText()
                         + "\nRuntime facts: " + MAPPER.writeValueAsString(context);
             } catch (JsonProcessingException exception) {
-                return "User request: " + session.subAction().sourceText();
+                return "Current user sub-request: "
+                        + session.subAction().sourceText()
+                        + "\nOriginal user request: " + session.requestText();
             }
         }
         Map<String, Object> context = new LinkedHashMap<>();
@@ -949,9 +1016,11 @@ public final class BoundedReActExecutor {
                         == com.ecommerce.agentreliability.agent.agent.ActionModels.Action.EXECUTE);
         try {
             return "User sub-request: " + session.subAction().sourceText()
+                    + "\nOriginal user request: " + session.requestText()
                     + "\nRuntime context: " + MAPPER.writeValueAsString(context);
         } catch (JsonProcessingException exception) {
-            return "User sub-request: " + session.subAction().sourceText();
+            return "User sub-request: " + session.subAction().sourceText()
+                    + "\nOriginal user request: " + session.requestText();
         }
     }
 }

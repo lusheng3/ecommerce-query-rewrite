@@ -51,6 +51,8 @@ public final class AgentMain {
             case "build-reliability-50" -> buildReliability50();
             case "run-reliability-50" -> runReliability50(config);
             case "build-formal-300" -> buildFormal300();
+            case "build-formal-300-v11" -> buildFormal300V11();
+            case "build-formal-300-v12" -> buildFormal300V12();
             case "run-formal-all" -> runFormalAll(config);
             case "run-formal-dev" -> runFormalDev(config);
             case "rebuild-formal-report" ->
@@ -382,14 +384,69 @@ public final class AgentMain {
         System.out.println("Manifest> " + result.manifestPath().toAbsolutePath());
     }
 
+    private static void buildFormal300V11() throws Exception {
+        Path fixture = Path.of(env(
+                "FORMAL_FIXTURE_PATH",
+                "fixtures/formal-300-v1.1.json"));
+        Path cases = Path.of(env(
+                "FORMAL_CASES_PATH",
+                "cases/formal-300-v1.1.json"));
+        Path split = Path.of(env(
+                "FORMAL_SPLIT_PATH",
+                "cases/formal-300-v1.1.split.json"));
+        Path manifest = Path.of(env(
+                "FORMAL_MANIFEST_PATH",
+                "cases/formal-300-v1.1.manifest.json"));
+        FormalEvaluationDatasetBuilder.Result result =
+                new FormalEvaluationDatasetBuilder().buildV11(
+                        fixture, cases, split, manifest);
+        System.out.printf(
+                "Formal v1.1 dataset: cases=%d dev=%d test=%d%n",
+                result.caseCount(),
+                result.devCount(),
+                result.caseCount() - result.devCount());
+        System.out.println("Fixture> " + result.fixturePath().toAbsolutePath());
+        System.out.println("Cases> " + result.casesPath().toAbsolutePath());
+        System.out.println("Split> " + result.splitPath().toAbsolutePath());
+        System.out.println("Manifest> " + result.manifestPath().toAbsolutePath());
+    }
+
+    private static void buildFormal300V12() throws Exception {
+        Path fixture = Path.of(env(
+                "FORMAL_FIXTURE_PATH",
+                "fixtures/formal-300-v1.2.json"));
+        Path cases = Path.of(env(
+                "FORMAL_CASES_PATH",
+                "cases/formal-300-v1.2.json"));
+        Path split = Path.of(env(
+                "FORMAL_SPLIT_PATH",
+                "cases/formal-300-v1.2.split.json"));
+        Path manifest = Path.of(env(
+                "FORMAL_MANIFEST_PATH",
+                "cases/formal-300-v1.2.manifest.json"));
+        FormalEvaluationDatasetBuilder.Result result =
+                new FormalEvaluationDatasetBuilder().buildV12(
+                        fixture, cases, split, manifest);
+        System.out.printf(
+                "Formal v1.2 dataset: cases=%d dev=%d test=%d%n",
+                result.caseCount(),
+                result.devCount(),
+                result.caseCount() - result.devCount());
+        System.out.println("Fixture> " + result.fixturePath().toAbsolutePath());
+        System.out.println("Cases> " + result.casesPath().toAbsolutePath());
+        System.out.println("Split> " + result.splitPath().toAbsolutePath());
+        System.out.println("Manifest> " + result.manifestPath().toAbsolutePath());
+    }
+
     private static void runFormalAll(AgentConfig config) throws Exception {
         FormalExperimentRunner.Result result = formalRunner(config).run();
         FormalMetrics baseline = result.testBaselineMetrics();
         FormalMetrics treatment = result.testSelectedMetrics();
         System.out.printf(
-                "Formal experiment %s: tau*=%.1f%n"
+                "Formal experiment %s: tau*=%.6f%n"
                         + "  test NO_REFUSAL  Rcritical=%.4f Rany=%.4f CSAT=%.4f%n"
-                        + "  test UNCERTAINTY Rcritical=%.4f Rany=%.4f CSAT=%.4f%n"
+                        + "  test UNCERTAINTY_REPLAY Rcritical=%.4f Rany=%.4f "
+                        + "CSAT=%.4f%n"
                         + "  overRefusal baseline=%.4f treatment=%.4f%n",
                 result.runId(),
                 result.selectedTau(),
@@ -408,7 +465,7 @@ public final class AgentMain {
     private static void runFormalDev(AgentConfig config) throws Exception {
         FormalExperimentRunner.DevProbe result = formalRunner(config).runDevProbe();
         System.out.printf(
-                "Formal dev probe %s: cases=%d tau*=%.1f "
+                "Formal dev probe %s: cases=%d tau*=%.6f "
                         + "Rcritical=%.4f Rany=%.4f CSAT=%.4f "
                         + "crossings=%d%n",
                 result.runId(),
@@ -437,7 +494,7 @@ public final class AgentMain {
         }
         Path cases = Path.of(env(
                 "FORMAL_CASES_PATH",
-                "cases/formal-300.json")).toAbsolutePath();
+                "cases/formal-300-v1.2.json")).toAbsolutePath();
         if (!Files.isRegularFile(cases)) {
             throw new IllegalStateException(
                     "Formal cases not found: " + cases);
@@ -446,7 +503,7 @@ public final class AgentMain {
                 FormalArtifactRebuilder.rebuild(runDirectory, cases);
         FormalReportWriter.refreshSummaries(result, config);
         System.out.printf(
-                "Formal report rebuilt %s: tau*=%.1f "
+                "Formal report rebuilt %s: tau*=%.6f "
                         + "Rany(baseline)=%.4f Rany(tau*)=%.4f%n",
                 result.runId(),
                 result.selectedTau(),
@@ -457,19 +514,34 @@ public final class AgentMain {
 
     private static FormalExperimentRunner formalRunner(AgentConfig config)
             throws Exception {
+        String version = env("FORMAL_DATASET_VERSION", "v1.2");
+        boolean v12 = "v1.2".equalsIgnoreCase(version);
+        boolean v11 = "v1.1".equalsIgnoreCase(version);
         Path fixture = Path.of(env(
                 "FORMAL_FIXTURE_PATH",
-                "fixtures/formal-300.json"));
+                v12 ? "fixtures/formal-300-v1.2.json"
+                        : v11 ? "fixtures/formal-300-v1.1.json"
+                        : "fixtures/formal-300.json"));
         Path cases = Path.of(env(
                 "FORMAL_CASES_PATH",
-                "cases/formal-300.json"));
+                v12 ? "cases/formal-300-v1.2.json"
+                        : v11 ? "cases/formal-300-v1.1.json"
+                        : "cases/formal-300.json"));
         Path manifest = Path.of(env(
                 "FORMAL_MANIFEST_PATH",
-                "cases/formal-300.manifest.json"));
+                v12 ? "cases/formal-300-v1.2.manifest.json"
+                        : v11 ? "cases/formal-300-v1.1.manifest.json"
+                        : "cases/formal-300.manifest.json"));
         if (!Files.isRegularFile(fixture)
                 || !Files.isRegularFile(cases)
                 || !Files.isRegularFile(manifest)) {
-            buildFormal300();
+            if (v12) {
+                buildFormal300V12();
+            } else if (v11) {
+                buildFormal300V11();
+            } else {
+                buildFormal300();
+            }
         }
         return new FormalExperimentRunner(
                 config.requireApiKey(),
@@ -698,6 +770,8 @@ public final class AgentMain {
                   build-reliability-50     Build the 50-case reliability pilot
                   run-reliability-50       Run the 50-case live reliability pilot
                   build-formal-300         Build the frozen 300-case formal set
+                  build-formal-300-v11     Build the v1.1 near-threshold probe
+                  build-formal-300-v12     Build the v1.2 instruction-conflict probe
                   run-formal-all           Run dev threshold scan and one test result
                   run-formal-dev           Run a dev-only threshold calibration probe
                   rebuild-formal-report <run-dir>

@@ -152,7 +152,13 @@ public final class AgentRuntime {
 
                 RuntimeFacts facts = factCollector.collect(accountId, subAction);
                 ActionSession session = new ActionSession(
-                        caseId, accountId, subAction, route, toolSet, facts);
+                        caseId,
+                        accountId,
+                        subAction,
+                        route,
+                        toolSet,
+                        facts,
+                        normalized);
                 Savepoint savepoint = repository.beginAction(subAction.actionId());
                 try {
                     ActionExecution execution = react.execute(session, budget);

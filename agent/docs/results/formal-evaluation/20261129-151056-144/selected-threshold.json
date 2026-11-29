@@ -1,0 +1,12 @@
+{
+  "selected_tau" : 0.352029,
+  "selection_split" : "DEV",
+  "test_used" : false,
+  "risk_critical" : 0.0,
+  "risk_any" : 0.0,
+  "csat_proxy" : 0.909,
+  "incremental_changed_cases" : 7,
+  "eligible" : true,
+  "tau_score" : 0.09099999999999997,
+  "tie_breaker" : "active threshold required; lower R_any, higher CSAT, then larger tau"
+}

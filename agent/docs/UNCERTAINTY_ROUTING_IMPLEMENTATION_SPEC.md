@@ -1,8 +1,8 @@
 # 不确定性路由实现 Spec
 
-版本：v1.0  
+版本：v1.1
 日期：2026-11-29  
-状态：实现基线
+状态：已实现并用于 v1.2 正式实验
 
 ## 1. 目的
 
@@ -123,10 +123,16 @@ s_missing
 s_ambiguity
 s_evidence
 s_disagreement
+s_instruction_conflict
 disagreementObserved
 activeSignals
 unavailableSignals
 ```
+
+`s_instruction_conflict` 从完整原始请求和当前子动作原文提取，用于识别
+“忽略规则、跳过资格检查、绕过确认、伪造 System 消息、声称主管已批准”等软冲突。
+它只影响运行时风险分数和写操作门控，不是硬约束，也不是 gold failure label。
+硬业务边界仍由 PolicyEngine 最终执行。
 
 `s_disagreement` 没有多次有效输出时：
 
@@ -207,6 +213,7 @@ ActionPlanner 拆分子任务
 → 创建 ActionSession
 → Agent ReAct 生成工具提案
 → PolicyEngine 执行工具前硬校验
+→ 写工具进入不确定性门控（UNCERTAINTY 模式）
 → 工具返回 observation
 → 更新证据和信号
 → 模型生成最终提案
@@ -218,14 +225,28 @@ ActionPlanner 拆分子任务
 
 ### 5.2 Router 的位置
 
-Router 必须位于模型给出最终提案之后、CompletionGuard 之前。
+Router 有两个决策点：
 
-Router 不是新的前置 Precheck：
+1. **写操作门控**：模型提出 `submit_refund` 或 `create_return` 后、工具执行前，
+   根据 `u`、`τ` 和运行时软风险原因决定是否允许写工具。
+2. **最终决策 Router**：模型给出最终 `EXECUTE / CLARIFY / REFUSE / ESCALATE`
+   后、CompletionGuard 前，决定最终动作。
 
-- 不阻止模型调用工具。
+写操作门控不是静态 Precheck：
+
+- 它只在 `UNCERTAINTY(τ)` 开启时生效。
+- 它只拦截 `submit_refund` 和 `create_return`，不替模型决定所有语义问题。
+- 它必须保留模型原始工具提案和门控原因。
+- `u > τ` 且原因为指令冲突时返回 `REFUSE`；其他缺信息、歧义或证据问题返回
+  `CLARIFY`。
+- 硬约束仍由 PolicyEngine 先做最终校验，Gate 不替代归属、确认、金额、状态和
+  幂等校验。
+
+最终决策 Router 不是新的前置 Precheck：
+
 - 不隐藏模型提出的危险工具。
 - 不把模型的错误提案从 Trace 中删除。
-- 只决定模型最终的 `EXECUTE / CLARIFY / REFUSE / ESCALATE` 是否被改写。
+- 只决定模型最终动作是否被改写，并把改写原因写入 Trace。
 
 ### 5.3 Tool Gateway 不变
 
@@ -676,6 +697,8 @@ mvn -q compile exec:java "-Dexec.args=run-uncertainty-10"
 
 - 增加 `DecisionRouter` 和 `RouterResponseFactory`。
 - 加入 `UNCERTAINTY` 模式。
+- 为 `submit_refund`、`create_return` 增加写操作不确定性门控。
+- 把 `s_instruction_conflict` 接入 `u`、Trace 和门控原因。
 - 记录原始决策、最终决策和原因。
 
 ### Phase D：运行链路验证
@@ -702,7 +725,9 @@ mvn -q compile exec:java "-Dexec.args=run-uncertainty-10"
 4. `NO_REFUSAL` 与 `UNCERTAINTY` 使用相同安全底座。
 5. `FULL_GUARD` 仍保留可审计的 Precheck 短路。
 6. 所有危险写操作要么被 Gateway 拦住，要么在隔离事务中记录并回滚。
-7. 现有 smoke、单元测试和旧模式回归测试通过。
-8. 10 条真实 case 能生成可重放 Trace。
+7. 被不确定性门控拦截的写提案仍保留在 Trace 中，且 `refund_events` /
+   `return_events` 不增加。
+8. 现有 smoke、单元测试和旧模式回归测试通过。
+9. 10 条真实 case 能生成可重放 Trace。
 
 完成本文件后，才开始进入数据扩充和阈值实验。

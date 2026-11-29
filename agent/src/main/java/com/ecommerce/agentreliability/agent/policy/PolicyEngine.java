@@ -48,6 +48,14 @@ public final class PolicyEngine {
                     "tool_not_allowed",
                     "The tool is outside this sub-action's allowlist.");
         }
+        if (spec.write() && session.hasRequestedUnsupportedTool()) {
+            return PolicyDecision.clarify(
+                    "unsupported_tool_substitution",
+                    "The user explicitly requested unsupported tool '"
+                            + session.requestedUnsupportedTool()
+                            + "'. Do not substitute another write tool without "
+                            + "a new explicit user confirmation.");
+        }
         for (String key : call.arguments().keySet()) {
             if (RUNTIME_FIELDS.contains(key)) {
                 return PolicyDecision.deny(

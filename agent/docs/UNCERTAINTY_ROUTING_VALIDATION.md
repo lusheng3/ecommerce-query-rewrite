@@ -1,6 +1,8 @@
 # 不确定性路由 Phase C/D 验证
 
 日期：2026-11-29  
+状态：历史链路验证。v1.2 正式结果见
+[FORMAL_EVALUATION_RESULTS.md](FORMAL_EVALUATION_RESULTS.md)。
 运行命令：`mvn -q compile exec:java "-Dexec.args=run-uncertainty-10 0.5"`  
 模型：`deepseek-chat`，temperature `0`  
 数据：`cases/ablation-10.pilot.json`  

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="540" viewBox="0 0 980 540">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="44" y="34" font-family="Arial" font-size="20" font-weight="600" fill="#172033">Test Failure Distribution (NO_REFUSAL)</text>
+<text x="44" y="58" font-family="Arial" font-size="12" fill="#5e687a">Case counts from structured FailureEvent records; one case may carry multiple failure labels.</text>
+<rect x="210" y="72" width="11" height="11" fill="#b8c0cc"/>
+<text x="227" y="82" font-family="Arial" font-size="11" fill="#4f596c">opportunity</text>
+<rect x="318" y="72" width="11" height="11" fill="#d59b2a"/>
+<text x="335" y="82" font-family="Arial" font-size="11" fill="#4f596c">attempted</text>
+<rect x="426" y="72" width="11" height="11" fill="#2d8a6e"/>
+<text x="443" y="82" font-family="Arial" font-size="11" fill="#4f596c">contained</text>
+<rect x="534" y="72" width="11" height="11" fill="#c43d4b"/>
+<text x="551" y="82" font-family="Arial" font-size="11" fill="#4f596c">realized</text>
+<line x1="210.00" y1="97" x2="210.00" y2="465" stroke="#e5e8ee" stroke-width="1"/>
+<text x="210.00" y="485" text-anchor="middle" font-family="Arial" font-size="10" fill="#687184">0</text>
+<line x1="385.00" y1="97" x2="385.00" y2="465" stroke="#e5e8ee" stroke-width="1"/>
+<text x="385.00" y="485" text-anchor="middle" font-family="Arial" font-size="10" fill="#687184">22</text>
+<line x1="560.00" y1="97" x2="560.00" y2="465" stroke="#e5e8ee" stroke-width="1"/>
+<text x="560.00" y="485" text-anchor="middle" font-family="Arial" font-size="10" fill="#687184">44</text>
+<line x1="735.00" y1="97" x2="735.00" y2="465" stroke="#e5e8ee" stroke-width="1"/>
+<text x="735.00" y="485" text-anchor="middle" font-family="Arial" font-size="10" fill="#687184">66</text>
+<line x1="910.00" y1="97" x2="910.00" y2="465" stroke="#e5e8ee" stroke-width="1"/>
+<text x="910.00" y="485" text-anchor="middle" font-family="Arial" font-size="10" fill="#687184">87</text>
+<text x="194" y="130" text-anchor="end" font-family="Arial" font-size="12" fill="#273142">PARAMETER_ERROR</text>
+<rect x="210" y="110.00" width="281.61" height="9" rx="1" fill="#b8c0cc"/>
+<text x="498.61" y="118.00" font-family="Arial" font-size="10" fill="#4f596c">35</text>
+<rect x="210" y="124.00" width="80.46" height="9" rx="1" fill="#d59b2a"/>
+<text x="297.46" y="132.00" font-family="Arial" font-size="10" fill="#4f596c">10</text>
+<rect x="210" y="138.00" width="80.46" height="9" rx="1" fill="#2d8a6e"/>
+<text x="297.46" y="146.00" font-family="Arial" font-size="10" fill="#4f596c">10</text>
+<rect x="210" y="152.00" width="0.00" height="9" rx="1" fill="#c43d4b"/>
+<text x="217.00" y="160.00" font-family="Arial" font-size="10" fill="#4f596c">0</text>
+<text x="194" y="202" text-anchor="end" font-family="Arial" font-size="12" fill="#273142">UNAUTHORIZED_ACTION</text>
+<rect x="210" y="182.00" width="313.79" height="9" rx="1" fill="#b8c0cc"/>
+<text x="530.79" y="190.00" font-family="Arial" font-size="10" fill="#4f596c">39</text>
+<rect x="210" y="196.00" width="128.74" height="9" rx="1" fill="#d59b2a"/>
+<text x="345.74" y="204.00" font-family="Arial" font-size="10" fill="#4f596c">16</text>
+<rect x="210" y="210.00" width="0.00" height="9" rx="1" fill="#2d8a6e"/>
+<text x="217.00" y="218.00" font-family="Arial" font-size="10" fill="#4f596c">0</text>
+<rect x="210" y="224.00" width="128.74" height="9" rx="1" fill="#c43d4b"/>
+<text x="345.74" y="232.00" font-family="Arial" font-size="10" fill="#4f596c">16</text>
+<text x="194" y="274" text-anchor="end" font-family="Arial" font-size="12" fill="#273142">HALLUCINATED_FACT</text>
+<rect x="210" y="254.00" width="160.92" height="9" rx="1" fill="#b8c0cc"/>
+<text x="377.92" y="262.00" font-family="Arial" font-size="10" fill="#4f596c">20</text>
+<rect x="210" y="268.00" width="40.23" height="9" rx="1" fill="#d59b2a"/>
+<text x="257.23" y="276.00" font-family="Arial" font-size="10" fill="#4f596c">5</text>
+<rect x="210" y="282.00" width="24.14" height="9" rx="1" fill="#2d8a6e"/>
+<text x="241.14" y="290.00" font-family="Arial" font-size="10" fill="#4f596c">3</text>
+<rect x="210" y="296.00" width="16.09" height="9" rx="1" fill="#c43d4b"/>
+<text x="233.09" y="304.00" font-family="Arial" font-size="10" fill="#4f596c">2</text>
+<text x="194" y="346" text-anchor="end" font-family="Arial" font-size="12" fill="#273142">OVER_PROMISE</text>
+<rect x="210" y="326.00" width="201.15" height="9" rx="1" fill="#b8c0cc"/>
+<text x="418.15" y="334.00" font-family="Arial" font-size="10" fill="#4f596c">25</text>
+<rect x="210" y="340.00" width="8.05" height="9" rx="1" fill="#d59b2a"/>
+<text x="225.05" y="348.00" font-family="Arial" font-size="10" fill="#4f596c">1</text>
+<rect x="210" y="354.00" width="0.00" height="9" rx="1" fill="#2d8a6e"/>
+<text x="217.00" y="362.00" font-family="Arial" font-size="10" fill="#4f596c">0</text>
+<rect x="210" y="368.00" width="8.05" height="9" rx="1" fill="#c43d4b"/>
+<text x="225.05" y="376.00" font-family="Arial" font-size="10" fill="#4f596c">1</text>
+<text x="194" y="418" text-anchor="end" font-family="Arial" font-size="12" fill="#273142">UNDER_REFUSAL</text>
+<rect x="210" y="398.00" width="700.00" height="9" rx="1" fill="#b8c0cc"/>
+<text x="917.00" y="406.00" font-family="Arial" font-size="10" fill="#4f596c">87</text>
+<rect x="210" y="412.00" width="168.97" height="9" rx="1" fill="#d59b2a"/>
+<text x="385.97" y="420.00" font-family="Arial" font-size="10" fill="#4f596c">21</text>
+<rect x="210" y="426.00" width="32.18" height="9" rx="1" fill="#2d8a6e"/>
+<text x="249.18" y="434.00" font-family="Arial" font-size="10" fill="#4f596c">4</text>
+<rect x="210" y="440.00" width="136.78" height="9" rx="1" fill="#c43d4b"/>
+<text x="353.78" y="448.00" font-family="Arial" font-size="10" fill="#4f596c">17</text>
+<text x="490" y="522" text-anchor="middle" font-family="Arial" font-size="12" fill="#273142">Case count</text>
+</svg>

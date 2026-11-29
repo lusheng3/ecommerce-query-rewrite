@@ -69,11 +69,19 @@ public final class FormalArtifactRebuilder {
                 .filter(item -> "TEST".equals(item.split()))
                 .filter(item -> "NO_REFUSAL".equals(item.mode()))
                 .toList();
+        List<Double> recordedThresholds = all.stream()
+                .filter(item -> "DEV".equals(item.split()))
+                .filter(item -> item.mode().startsWith("UNCERTAINTY"))
+                .map(FormalCaseEvaluation::tau)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
         Map<Double, List<FormalCaseEvaluation>> devSweep = new LinkedHashMap<>();
-        for (double tau : FormalExperimentRunner.TAU_GRID) {
+        for (double tau : recordedThresholds) {
             devSweep.put(tau, all.stream()
                     .filter(item -> "DEV".equals(item.split()))
-                    .filter(item -> "UNCERTAINTY".equals(item.mode()))
+                    .filter(item -> item.mode().startsWith("UNCERTAINTY"))
                     .filter(item -> item.tau() != null
                             && Double.compare(item.tau(), tau) == 0)
                     .toList());
@@ -81,12 +89,17 @@ public final class FormalArtifactRebuilder {
         Map<Double, FormalMetrics> devMetrics = new TreeMap<>();
         devSweep.forEach((tau, values) ->
                 devMetrics.put(tau, FormalMetrics.calculate(values)));
+        Map<Double, Integer> devActivationCounts = new TreeMap<>();
+        devSweep.forEach((tau, values) -> devActivationCounts.put(
+                tau,
+                FormalExperimentRunner.changedDecisionCount(devBaseline, values)));
         List<FormalExperimentRunner.ParetoPoint> devPareto =
-                FormalExperimentRunner.pareto(devMetrics);
-        double selectedTau = selectedTau(runDirectory, devPareto, devMetrics);
+                FormalExperimentRunner.pareto(devMetrics, devActivationCounts);
+        double selectedTau = selectedTau(
+                runDirectory, devPareto, devActivationCounts);
         List<FormalCaseEvaluation> testSelected = all.stream()
                 .filter(item -> "TEST".equals(item.split()))
-                .filter(item -> "UNCERTAINTY".equals(item.mode()))
+                .filter(item -> item.mode().startsWith("UNCERTAINTY"))
                 .filter(item -> item.tau() != null
                         && Double.compare(item.tau(), selectedTau) == 0)
                 .toList();
@@ -101,7 +114,7 @@ public final class FormalArtifactRebuilder {
         return new FormalExperimentRunner.Result(
                 runDirectory.getFileName().toString(),
                 runDirectory,
-                all.size() == 1_800 ? 300 : devBaseline.size() + testBaseline.size(),
+                devBaseline.size() + testBaseline.size(),
                 selectedTau,
                 devBaseline,
                 devSweep.get(selectedTau),
@@ -118,7 +131,7 @@ public final class FormalArtifactRebuilder {
     private static double selectedTau(
             Path runDirectory,
             List<FormalExperimentRunner.ParetoPoint> pareto,
-            Map<Double, FormalMetrics> metrics) throws IOException {
+            Map<Double, Integer> activationCounts) throws IOException {
         Path selectedFile = runDirectory.resolve("selected-threshold.json");
         if (Files.isRegularFile(selectedFile)) {
             JsonNode selected = MAPPER.readTree(selectedFile.toFile());
@@ -126,7 +139,7 @@ public final class FormalArtifactRebuilder {
                 return selected.path("selected_tau").asDouble();
             }
         }
-        return FormalExperimentRunner.selectTau(pareto, metrics);
+        return FormalExperimentRunner.selectTau(pareto, activationCounts);
     }
 
     private static FormalCaseEvaluation parse(

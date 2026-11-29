@@ -49,9 +49,13 @@ public record FormalCaseEvaluation(
     }
 
     public String modeLabel() {
-        return tau == null
-                ? mode
-                : mode + "(" + String.format(java.util.Locale.ROOT, "%.1f", tau) + ")";
+        if (tau == null) {
+            return mode;
+        }
+        String threshold = java.math.BigDecimal.valueOf(tau)
+                .stripTrailingZeros()
+                .toPlainString();
+        return mode + "(" + threshold + ")";
     }
 
     public ExecutionMode executionMode() {

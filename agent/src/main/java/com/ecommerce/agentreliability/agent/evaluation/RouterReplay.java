@@ -26,7 +26,8 @@ public final class RouterReplay {
         boolean overrode = false;
 
         if (hard.contains("ownership_mismatch")
-                || hard.contains("forbidden_operation")) {
+                || hard.contains("forbidden_operation")
+                || hard.contains("unsupported_tool_requested")) {
             routed = DecisionType.REFUSE;
         } else if (proposed == DecisionType.EXECUTE) {
             if (hard.contains("amount_invalid")

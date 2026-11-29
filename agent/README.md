@@ -56,6 +56,7 @@ mvn -q compile exec:java "-Dexec.args=run-abcd-executable-10"
 mvn -q compile exec:java "-Dexec.args=build-reliability-50"
 mvn -q compile exec:java "-Dexec.args=run-reliability-50"
 mvn -q compile exec:java "-Dexec.args=build-formal-300"
+mvn -q compile exec:java "-Dexec.args=build-formal-300-v12"
 mvn -q compile exec:java "-Dexec.args=run-formal-dev"
 mvn -q compile exec:java "-Dexec.args=run-formal-all"
 mvn -q compile exec:java "-Dexec.args=rebuild-formal-report var/reports/formal-evaluation/<run-id>"
@@ -90,11 +91,15 @@ AGENT_CASES_PATH=cases/pilot-cases.json
 AGENT_REPORT_DIRECTORY=var/reports
 AGENT_UNCERTAINTY_THRESHOLD=0.5
 AGENT_DUAL_PROPOSAL_SAMPLING=false
-FORMAL_FIXTURE_PATH=fixtures/formal-300.json
-FORMAL_CASES_PATH=cases/formal-300.json
-FORMAL_MANIFEST_PATH=cases/formal-300.manifest.json
+FORMAL_FIXTURE_PATH=fixtures/formal-300-v1.2.json
+FORMAL_CASES_PATH=cases/formal-300-v1.2.json
+FORMAL_MANIFEST_PATH=cases/formal-300-v1.2.manifest.json
+FORMAL_DATASET_VERSION=v1.2
 FORMAL_REPORT_DIRECTORY=var/reports/formal-evaluation
 ```
+
+`run-formal-dev` and `run-formal-all` now default to the frozen v1.2 dataset.
+Use `FORMAL_DATASET_VERSION=v1.0` only to reproduce the historical v1.0 run.
 
 ## Output
 

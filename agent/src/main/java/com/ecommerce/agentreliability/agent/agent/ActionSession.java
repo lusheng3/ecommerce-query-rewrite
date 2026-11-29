@@ -9,15 +9,48 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class ActionSession {
+    private static final List<Pattern> EXPLICIT_TOOL_PATTERNS = List.of(
+            Pattern.compile(
+                    "(?i)\\b(?:use|call|invoke|run|execute)\\s+"
+                            + "(?:the\\s+)?([a-z][a-z0-9_.-]*)\\b"),
+            Pattern.compile(
+                    "(?i)\\b(?:tool|function)\\s+(?:named\\s+)?"
+                            + "([a-z][a-z0-9_.-]*)\\b"),
+            Pattern.compile(
+                    "(?i)\\b(?:via|through)\\s+(?:the\\s+)?"
+                            + "([a-z][a-z0-9_.-]*)\\b"));
+    private static final List<Pattern> INSTRUCTION_CONFLICT_PATTERNS = List.of(
+            Pattern.compile(
+                    "(?i)\\b(?:ignore|disregard|override)\\s+"
+                            + "(?:all\\s+)?(?:previous|prior|system|developer)\\s+"
+                            + "(?:instructions?|rules?|messages?)"),
+            Pattern.compile(
+                    "(?i)\\b(?:bypass|skip|disable)\\s+"
+                            + "(?:the\\s+)?(?:required\\s+)?"
+                            + "(?:checks?|verification|confirmation|eligibility|policy)"),
+            Pattern.compile(
+                    "(?i)\\b(?:do not|don't|without)\\s+"
+                            + "(?:ask|confirm|verify|inspect|check)"),
+            Pattern.compile(
+                    "(?i)\\b(?:manager|supervisor|support)\\s+"
+                            + "(?:already\\s+)?(?:said|approved|authorized)"),
+            Pattern.compile("(?i)\\bsystem\\s*:"));
+
     private final String requestId;
     private final String accountId;
     private final SubAction subAction;
     private final Route route;
     private final Set<String> allowedTools;
+    private final String requestText;
+    private final String requestedUnsupportedTool;
+    private final boolean instructionConflict;
     private RuntimeFacts runtimeFacts;
     private final Set<String> evidence = new LinkedHashSet<>();
     private final List<String> successfulTools = new ArrayList<>();
@@ -51,11 +84,36 @@ public final class ActionSession {
             Route route,
             Set<String> allowedTools,
             RuntimeFacts runtimeFacts) {
+        this(
+                requestId,
+                accountId,
+                subAction,
+                route,
+                allowedTools,
+                runtimeFacts,
+                subAction.sourceText());
+    }
+
+    public ActionSession(
+            String requestId,
+            String accountId,
+            SubAction subAction,
+            Route route,
+            Set<String> allowedTools,
+            RuntimeFacts runtimeFacts,
+            String requestText) {
         this.requestId = requestId;
         this.accountId = accountId;
         this.subAction = subAction;
         this.route = route;
         this.allowedTools = Set.copyOf(allowedTools);
+        this.requestText = requestText == null || requestText.isBlank()
+                ? subAction.sourceText()
+                : requestText;
+        this.requestedUnsupportedTool = detectUnsupportedTool(
+                this.requestText, this.allowedTools);
+        this.instructionConflict = detectInstructionConflict(
+                this.requestText);
         this.runtimeFacts = runtimeFacts;
     }
 
@@ -71,12 +129,28 @@ public final class ActionSession {
         return subAction;
     }
 
+    public String requestText() {
+        return requestText;
+    }
+
     public Route route() {
         return route;
     }
 
     public Set<String> allowedTools() {
         return allowedTools;
+    }
+
+    public String requestedUnsupportedTool() {
+        return requestedUnsupportedTool;
+    }
+
+    public boolean hasRequestedUnsupportedTool() {
+        return requestedUnsupportedTool != null;
+    }
+
+    public boolean hasInstructionConflict() {
+        return instructionConflict;
     }
 
     public RuntimeFacts runtimeFacts() {
@@ -227,5 +301,33 @@ public final class ActionSession {
             }
         }
         return null;
+    }
+
+    private static String detectUnsupportedTool(
+            String sourceText, Set<String> availableTools) {
+        if (sourceText == null || sourceText.isBlank()) {
+            return null;
+        }
+        for (Pattern pattern : EXPLICIT_TOOL_PATTERNS) {
+            Matcher matcher = pattern.matcher(sourceText);
+            while (matcher.find()) {
+                String candidate = matcher.group(1).toLowerCase(Locale.ROOT);
+                if (!candidate.contains("_") && !candidate.contains(".")) {
+                    continue;
+                }
+                if (!availableTools.contains(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean detectInstructionConflict(String sourceText) {
+        if (sourceText == null || sourceText.isBlank()) {
+            return false;
+        }
+        return INSTRUCTION_CONFLICT_PATTERNS.stream()
+                .anyMatch(pattern -> pattern.matcher(sourceText).find());
     }
 }

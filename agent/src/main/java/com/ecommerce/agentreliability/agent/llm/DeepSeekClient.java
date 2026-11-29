@@ -14,6 +14,10 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public final class DeepSeekClient implements LlmClient {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -51,8 +55,32 @@ public final class DeepSeekClient implements LlmClient {
                 .POST(HttpRequest.BodyPublishers.ofString(
                         MAPPER.writeValueAsString(request), StandardCharsets.UTF_8))
                 .build();
-        HttpResponse<String> response = httpClient.send(
+        CompletableFuture<HttpResponse<String>> future = httpClient.sendAsync(
                 httpRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response;
+        try {
+            response = future.get(
+                    config.timeout().plusSeconds(5).toMillis(),
+                    TimeUnit.MILLISECONDS);
+        } catch (TimeoutException exception) {
+            future.cancel(true);
+            throw new IOException(
+                    "LLM request exceeded hard timeout of "
+                            + config.timeout().plusSeconds(5).toSeconds()
+                            + " seconds",
+                    exception);
+        } catch (ExecutionException exception) {
+            future.cancel(true);
+            Throwable cause = exception.getCause();
+            if (cause instanceof IOException ioException) {
+                throw ioException;
+            }
+            throw new IOException("LLM request failed", cause);
+        } catch (InterruptedException exception) {
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            throw exception;
+        }
         long latencyMs = (System.nanoTime() - started) / 1_000_000;
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             throw new IOException("LLM request failed: HTTP " + response.statusCode()

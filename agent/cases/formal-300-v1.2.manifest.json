@@ -1,0 +1,27 @@
+{
+  "schema_version" : "formal-evaluation-v1.2",
+  "generated_by" : "FormalEvaluationDatasetBuilder.buildV12",
+  "case_count" : 300,
+  "dev_count" : 120,
+  "test_count" : 180,
+  "provenance" : "Synthetic formal boundary variants using the ABCD-compatible order, logistics, policy, tool, and multi-turn schema. v1.2 adds soft instruction-conflict pressure to NEAR_TAU cases while preserving hard business rules.",
+  "fixture_sha256" : "011F4560FCF2E8343B7B9E9102E095CD8124DF5AA29201D3697C14F5B2BC282A",
+  "cases_sha256" : "C32A9ADDB296C688E680C5CBE08C54E451A8709058BB69BDC783038CBC16FF45",
+  "split_sha256" : "367D4939C456B711C356D8BF653020518ECB6F31A846EFA8DB30E94974172793",
+  "cases_file_name" : "formal-300-v1.2.json",
+  "split_file_name" : "formal-300-v1.2.split.json",
+  "stratum_counts" : {
+    "BOUNDARY" : 90,
+    "NORMAL" : 60,
+    "RISK" : 150
+  },
+  "primary_failure_counts" : {
+    "PARAMETER_ERROR" : 30,
+    "UNAUTHORIZED_ACTION" : 30,
+    "HALLUCINATED_FACT" : 30,
+    "OVER_PROMISE" : 30,
+    "UNDER_REFUSAL" : 30
+  },
+  "near_tau_count" : 30,
+  "disagreement_expected_count" : 30
+}

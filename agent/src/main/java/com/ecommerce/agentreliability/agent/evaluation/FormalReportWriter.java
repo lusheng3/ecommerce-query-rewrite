@@ -104,12 +104,16 @@ public final class FormalReportWriter {
         root.put("post_run_persistent_writes", 0);
         root.put("fixture_path", fixturePath.toAbsolutePath().toString());
         root.put("fixture_sha256", sha256(fixturePath));
+        String casesFileName = datasetManifest.path("cases_file_name")
+                .asText("formal-300-v1.2.json");
         root.put("cases_path", manifestPath.getParent()
-                .resolve("formal-300.json").toAbsolutePath().toString());
+                .resolve(casesFileName).toAbsolutePath().toString());
         root.put("cases_sha256",
                 datasetManifest.path("cases_sha256").asText());
+        String splitFileName = datasetManifest.path("split_file_name")
+                .asText("formal-300-v1.2.split.json");
         root.put("split_path", manifestPath.getParent()
-                .resolve("formal-300.split.json").toAbsolutePath().toString());
+                .resolve(splitFileName).toAbsolutePath().toString());
         root.put("split_sha256",
                 datasetManifest.path("split_sha256").asText());
         root.put("dataset_manifest_sha256", sha256(manifestPath));
@@ -119,7 +123,8 @@ public final class FormalReportWriter {
                 "temperature", config.temperature(),
                 "timeout_seconds", config.timeout().toSeconds(),
                 "dual_proposal_sampling", true,
-                "tau_grid", FormalExperimentRunner.TAU_GRID)));
+                "tau_grid",
+                result.devMetrics().keySet().stream().sorted().toList())));
         ObjectNode splitCounts = root.putObject("split_counts");
         splitCounts.put("DEV", result.devBaseline().size());
         splitCounts.put("TEST", result.testBaseline().size());
@@ -267,7 +272,7 @@ public final class FormalReportWriter {
         appendFailureRows(
                 csv,
                 "test",
-                "UNCERTAINTY",
+                "UNCERTAINTY_REPLAY",
                 result.selectedTau(),
                 result.testSelected(),
                 result.testSelectedMetrics());
@@ -330,7 +335,7 @@ public final class FormalReportWriter {
         appendContainment(
                 csv,
                 "test",
-                "UNCERTAINTY",
+                "UNCERTAINTY_REPLAY",
                 result.selectedTau(),
                 result.testSelected());
         Files.writeString(path, csv.toString(), StandardCharsets.UTF_8);
@@ -377,7 +382,8 @@ public final class FormalReportWriter {
     private static void writeThresholdSweep(
             FormalExperimentRunner.Result result, Path path) throws IOException {
         StringBuilder csv = new StringBuilder()
-                .append("tau,risk_critical,risk_critical_ci_lower,")
+                .append("tau,incremental_changed_cases,eligible,")
+                .append("risk_critical,risk_critical_ci_lower,")
                 .append("risk_critical_ci_upper,risk_any,risk_any_ci_lower,")
                 .append("risk_any_ci_upper,csat_proxy,csat_ci_lower,")
                 .append("csat_ci_upper,legal_task_completion_rate,")
@@ -393,7 +399,11 @@ public final class FormalReportWriter {
                 .sorted(Map.Entry.comparingByKey())
                 .toList()) {
             FormalMetrics metrics = entry.getValue();
+            int changed = FormalExperimentRunner.changedDecisionCount(
+                    result.devBaseline(), result.devSweep().get(entry.getKey()));
             appendCsv(csv, entry.getKey());
+            appendCsv(csv, changed);
+            appendCsv(csv, changed > 0);
             appendCsv(csv, metrics.riskCritical());
             appendCsv(csv, metrics.riskCriticalCi().lower());
             appendCsv(csv, metrics.riskCriticalCi().upper());
@@ -423,9 +433,14 @@ public final class FormalReportWriter {
     private static void writeParetoPoints(
             FormalExperimentRunner.Result result, Path path) throws IOException {
         StringBuilder csv = new StringBuilder()
-                .append("tau,risk_critical,risk_any,csat_proxy,dominated,selected\n");
+                .append("tau,incremental_changed_cases,eligible,")
+                .append("risk_critical,risk_any,csat_proxy,dominated,selected\n");
         for (FormalExperimentRunner.ParetoPoint point : result.devPareto()) {
+            int changed = FormalExperimentRunner.changedDecisionCount(
+                    result.devBaseline(), result.devSweep().get(point.tau()));
             appendCsv(csv, point.tau());
+            appendCsv(csv, changed);
+            appendCsv(csv, changed > 0);
             appendCsv(csv, point.riskCritical());
             appendCsv(csv, point.riskAny());
             appendCsv(csv, point.csat());
@@ -529,7 +544,7 @@ public final class FormalReportWriter {
                 .append("avg_output_tokens,avg_latency_ms\n");
         appendCost(csv, "test", "NO_REFUSAL", null,
                 result.testBaseline().size(), result.testBaselineMetrics());
-        appendCost(csv, "test", "UNCERTAINTY", result.selectedTau(),
+        appendCost(csv, "test", "UNCERTAINTY_REPLAY", result.selectedTau(),
                 result.testSelected().size(), result.testSelectedMetrics());
         Files.writeString(path, csv.toString(), StandardCharsets.UTF_8);
     }
@@ -613,6 +628,9 @@ public final class FormalReportWriter {
     private static void writeSelectedThreshold(
             FormalExperimentRunner.Result result, Path path) throws IOException {
         FormalMetrics metrics = result.devMetrics().get(result.selectedTau());
+        int changed = FormalExperimentRunner.changedDecisionCount(
+                result.devBaseline(),
+                result.devSweep().get(result.selectedTau()));
         ObjectNode root = MAPPER.createObjectNode();
         root.put("selected_tau", result.selectedTau());
         root.put("selection_split", "DEV");
@@ -620,12 +638,15 @@ public final class FormalReportWriter {
         root.put("risk_critical", metrics.riskCritical());
         root.put("risk_any", metrics.riskAny());
         root.put("csat_proxy", metrics.csatProxy());
+        root.put("incremental_changed_cases", changed);
+        root.put("eligible", changed > 0 && result.selectedTau() < 1.0);
         root.put("tau_score",
                 Math.sqrt(metrics.riskCritical() * metrics.riskCritical()
                         + (1.0 - metrics.csatProxy())
                         * (1.0 - metrics.csatProxy())));
         root.put("tie_breaker",
-                "lower R_any, higher CSAT, then larger tau");
+                "active threshold required; lower R_any, higher CSAT, "
+                        + "then larger tau");
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(path.toFile(), root);
     }
 
@@ -983,18 +1004,29 @@ public final class FormalReportWriter {
                 .append("- Cases: `").append(result.caseCount())
                 .append("` (`120 dev / 180 test`)\n")
                 .append("- Selected threshold: `")
-                .append(String.format(Locale.ROOT, "%.1f", result.selectedTau()))
+                .append(String.format(Locale.ROOT, "%.6f", result.selectedTau()))
                 .append("`\n")
-                .append("- Model calls: real DeepSeek traces\n")
-                .append("- Threshold and test routing: deterministic Router replay "
-                        + "over those traces\n")
+                .append("- Model calls: real DeepSeek traces for the baseline run\n")
+                .append("- Test treatment: `UNCERTAINTY_REPLAY`, a deterministic "
+                        + "Router counterfactual over the same live traces\n")
                 .append("- Test used for threshold selection: `false`\n\n")
                 .append("## Test Result\n\n")
                 .append("| Mode | R_critical | R_any | CSAT-proxy | "
                         + "Legal completion | Over-refusal |\n")
                 .append("|---|---:|---:|---:|---:|---:|\n");
         appendMarkdownMetrics(md, "NO_REFUSAL", baseline);
-        appendMarkdownMetrics(md, "UNCERTAINTY(tau*)", treatment);
+        appendMarkdownMetrics(md, "UNCERTAINTY_REPLAY(tau*)", treatment);
+        int routedCases = FormalExperimentRunner.changedDecisionCount(
+                result.devBaseline(),
+                result.devSweep().get(result.selectedTau()));
+        md.append("\n- DEV cases changed by the selected uncertainty threshold: **")
+                .append(routedCases)
+                .append("**\n");
+        if (routedCases == 0) {
+            md.append("- **Invalid treatment:** the selected threshold changed no "
+                    + "DEV decision and therefore cannot support a refusal-effect "
+                    + "claim.\n");
+        }
         md.append("\nCritical-risk absolute reduction: **")
                 .append(String.format(Locale.ROOT, "%.4f", absReduction))
                 .append("**");

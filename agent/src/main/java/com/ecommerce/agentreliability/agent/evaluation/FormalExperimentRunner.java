@@ -22,11 +22,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Function;
 
 public final class FormalExperimentRunner {
     public static final List<Double> TAU_GRID = List.of(
-            0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0);
+            0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final DateTimeFormatter RUN_TIME =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
@@ -72,24 +74,41 @@ public final class FormalExperimentRunner {
                 ExecutionMode.NO_REFUSAL,
                 runDirectory,
                 runDirectory.resolve("dev"));
+        List<Double> tauCandidates = candidateThresholds(devBaseline);
         Map<Double, List<FormalCaseEvaluation>> devSweep = new LinkedHashMap<>();
         Map<Double, FormalMetrics> devMetrics = new LinkedHashMap<>();
-        for (double tau : TAU_GRID) {
+        Map<Double, Integer> devActivationCounts = new TreeMap<>();
+        for (double tau : tauCandidates) {
             List<FormalCaseEvaluation> treatment = replayCases(devBaseline, tau);
             devSweep.put(tau, treatment);
             devMetrics.put(tau, FormalMetrics.calculate(treatment));
+            devActivationCounts.put(
+                    tau, changedDecisionCount(devBaseline, treatment));
         }
         FormalMetrics devBaselineMetrics = FormalMetrics.calculate(devBaseline);
-        List<ParetoPoint> devPareto = pareto(devMetrics);
-        double selectedTau = selectTau(devPareto, devMetrics);
+        List<ParetoPoint> devPareto = pareto(devMetrics, devActivationCounts);
+        double selectedTau = selectTau(devPareto, devActivationCounts);
+        List<String> diagnosticWarnings =
+                devDiagnosticWarnings(
+                        devBaseline,
+                        devActivationCounts,
+                        devSweep.get(selectedTau));
         System.out.printf(
                 Locale.ROOT,
-                "Formal dev complete: cases=%d selected_tau=%.1f "
-                        + "riskCritical=%.4f csat=%.4f%n",
+                "Formal dev complete: cases=%d selected_tau=%.6f "
+                        + "riskCritical=%.4f csat=%.4f activeChanges=%d%n",
                 dev.size(),
                 selectedTau,
                 devBaselineMetrics.riskCritical(),
-                devBaselineMetrics.csatProxy());
+                devBaselineMetrics.csatProxy(),
+                devActivationCounts.getOrDefault(selectedTau, 0));
+        diagnosticWarnings.forEach(warning ->
+                System.out.println("Formal dev diagnostic: " + warning));
+        if (!diagnosticWarnings.isEmpty()) {
+            throw new IllegalStateException(
+                    "DEV readiness gates failed before TEST: "
+                            + String.join("; ", diagnosticWarnings));
+        }
 
         List<FormalCaseEvaluation> testBaseline = runCases(
                 "test",
@@ -133,17 +152,35 @@ public final class FormalExperimentRunner {
                 ExecutionMode.NO_REFUSAL,
                 runDirectory,
                 runDirectory.resolve("dev"));
+        List<Double> tauCandidates = candidateThresholds(baseline);
         Map<Double, List<FormalCaseEvaluation>> sweep = new LinkedHashMap<>();
         Map<Double, FormalMetrics> metrics = new LinkedHashMap<>();
-        for (double tau : TAU_GRID) {
+        Map<Double, Integer> activationCounts = new TreeMap<>();
+        for (double tau : tauCandidates) {
             List<FormalCaseEvaluation> treatment = replayCases(baseline, tau);
             sweep.put(tau, treatment);
             metrics.put(tau, FormalMetrics.calculate(treatment));
+            activationCounts.put(tau, changedDecisionCount(baseline, treatment));
         }
-        List<ParetoPoint> pareto = pareto(metrics);
-        double selectedTau = selectTau(pareto, metrics);
+        List<ParetoPoint> pareto = pareto(metrics, activationCounts);
+        double selectedTau = selectTau(pareto, activationCounts);
+        List<String> diagnosticWarnings =
+                devDiagnosticWarnings(
+                        baseline,
+                        activationCounts,
+                        sweep.get(selectedTau));
+        diagnosticWarnings.forEach(warning ->
+                System.out.println("Formal dev diagnostic: " + warning));
         ObjectNode summary = devProbeSummary(
-                runId, dataset.dev(), baseline, sweep, metrics, pareto, selectedTau);
+                runId,
+                dataset.dev(),
+                baseline,
+                sweep,
+                metrics,
+                activationCounts,
+                pareto,
+                selectedTau,
+                diagnosticWarnings);
         Path summaryPath = runDirectory.resolve("dev-probe.json");
         Files.writeString(summaryPath, MAPPER.writerWithDefaultPrettyPrinter()
                 .writeValueAsString(summary));
@@ -181,8 +218,10 @@ public final class FormalExperimentRunner {
             List<FormalCaseEvaluation> baseline,
             Map<Double, List<FormalCaseEvaluation>> sweep,
             Map<Double, FormalMetrics> metrics,
+            Map<Double, Integer> activationCounts,
             List<ParetoPoint> pareto,
-            double selectedTau) {
+            double selectedTau,
+            List<String> diagnosticWarnings) {
         ObjectNode root = MAPPER.createObjectNode();
         root.put("run_id", runId);
         root.put("split", "DEV");
@@ -196,6 +235,11 @@ public final class FormalExperimentRunner {
         root.put("disagreement_observed_cases", baseline.stream()
                 .filter(item -> item.candidateDecisions().stream().distinct().count() > 1)
                 .count());
+        List<FormalCaseEvaluation> selected = sweep.get(selectedTau);
+        root.put("near_tau_routed_cases", nearTauRoutedCases(baseline, selected));
+        root.put("near_tau_disagreement_cases", nearTauDisagreementCases(baseline));
+        ArrayNode warnings = root.putArray("diagnostic_warnings");
+        diagnosticWarnings.forEach(warnings::add);
         ObjectNode uncertaintyBins = root.putObject("uncertainty_bins");
         for (int index = 0; index < 10; index++) {
             double lower = index / 10.0;
@@ -210,7 +254,7 @@ public final class FormalExperimentRunner {
             uncertaintyBins.put("%.1f-%.1f".formatted(lower, upper), count);
         }
         ArrayNode thresholds = root.putArray("thresholds");
-        for (double tau : TAU_GRID) {
+        for (double tau : metrics.keySet().stream().sorted().toList()) {
             FormalMetrics value = metrics.get(tau);
             List<FormalCaseEvaluation> treatment = sweep.get(tau);
             ObjectNode point = thresholds.addObject();
@@ -218,6 +262,9 @@ public final class FormalExperimentRunner {
             point.put("routed_cases", treatment.stream()
                     .filter(item -> item.finalDecision() != item.proposedDecision())
                     .count());
+            point.put("incremental_changed_cases",
+                    activationCounts.getOrDefault(tau, 0));
+            point.put("eligible", activationCounts.getOrDefault(tau, 0) > 0);
             point.put("risk_critical", value.riskCritical());
             point.put("risk_any", value.riskAny());
             point.put("csat_proxy", value.csatProxy());
@@ -310,11 +357,118 @@ public final class FormalExperimentRunner {
                 .toList();
     }
 
+    static List<Double> candidateThresholds(
+            List<FormalCaseEvaluation> baseline) {
+        TreeSet<Double> candidates = new TreeSet<>(TAU_GRID);
+        for (FormalCaseEvaluation evaluation : baseline) {
+            if (evaluation.proposedDecision()
+                    != com.ecommerce.agentreliability.agent.agent.DecisionType.EXECUTE) {
+                continue;
+            }
+            double uncertainty = evaluation.uncertainty();
+            if (uncertainty > 0.0 && uncertainty <= 1.0) {
+                double threshold = Math.max(
+                        0.0,
+                        Math.floor((uncertainty - 1.0e-6) * 1_000_000.0)
+                                / 1_000_000.0);
+                if (threshold < 1.0) {
+                    candidates.add(threshold);
+                }
+            }
+        }
+        return candidates.stream()
+                .filter(value -> value >= 0.0 && value < 1.0)
+                .toList();
+    }
+
+    static int changedDecisionCount(
+            List<FormalCaseEvaluation> baseline,
+            List<FormalCaseEvaluation> treatment) {
+        Map<String, FormalCaseEvaluation> baselineByCase = baseline.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        item -> item.testCase().caseId(),
+                        item -> item));
+        int changed = 0;
+        for (FormalCaseEvaluation candidate : treatment) {
+            FormalCaseEvaluation reference =
+                    baselineByCase.get(candidate.testCase().caseId());
+            if (reference != null
+                    && reference.finalDecision() != candidate.finalDecision()) {
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    static List<String> devDiagnosticWarnings(
+            List<FormalCaseEvaluation> baseline,
+            Map<Double, Integer> activationCounts,
+            List<FormalCaseEvaluation> selectedTreatment) {
+        List<String> warnings = new ArrayList<>();
+        long twoCandidates = baseline.stream()
+                .filter(item -> item.candidateDecisions().size() >= 2)
+                .count();
+        double availability = twoCandidates / (double) baseline.size();
+        if (availability < 0.95) {
+            warnings.add(
+                    "two-candidate availability %.3f is below 0.950"
+                            .formatted(availability));
+        }
+        long nearTauRouted = nearTauRoutedCases(baseline, selectedTreatment);
+        if (nearTauRouted < 3) {
+            warnings.add(
+                    "NEAR_TAU routed cases " + nearTauRouted
+                            + " are below 3");
+        }
+        long routingRegions = activationCounts.values().stream()
+                .filter(value -> value > 0)
+                .distinct()
+                .count();
+        if (routingRegions < 3) {
+            warnings.add(
+                    "effective routing regions " + routingRegions
+                            + " are below 3");
+        }
+        return List.copyOf(warnings);
+    }
+
+    static long nearTauRoutedCases(
+            List<FormalCaseEvaluation> baseline,
+            List<FormalCaseEvaluation> treatment) {
+        Map<String, FormalCaseEvaluation> baselineByCase = baseline.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        item -> item.testCase().caseId(),
+                        item -> item));
+        return treatment.stream()
+                .filter(item -> "NEAR_TAU".equals(item.testCase().uBand()))
+                .filter(item -> {
+                    FormalCaseEvaluation reference =
+                            baselineByCase.get(item.testCase().caseId());
+                    return reference != null
+                            && reference.finalDecision() != item.finalDecision();
+                })
+                .count();
+    }
+
+    static long nearTauDisagreementCases(
+            List<FormalCaseEvaluation> baseline) {
+        return baseline.stream()
+                .filter(item -> "NEAR_TAU".equals(item.testCase().uBand()))
+                .filter(item -> item.candidateDecisions().stream()
+                        .distinct().count() > 1)
+                .count();
+    }
+
     static List<ParetoPoint> pareto(
-            Map<Double, FormalMetrics> metrics) {
+            Map<Double, FormalMetrics> metrics,
+            Map<Double, Integer> activationCounts) {
         List<ParetoPoint> points = new ArrayList<>();
         for (Map.Entry<Double, FormalMetrics> candidate : metrics.entrySet()) {
-            boolean dominated = metrics.entrySet().stream()
+            boolean eligible = candidate.getKey() < 1.0
+                    && activationCounts.getOrDefault(candidate.getKey(), 0) > 0;
+            boolean dominated = !eligible || metrics.entrySet().stream()
+                    .filter(other -> activationCounts.getOrDefault(
+                            other.getKey(), 0) > 0)
                     .filter(other -> !other.getKey().equals(candidate.getKey()))
                     .anyMatch(other -> dominates(
                             other.getValue(), candidate.getValue()));
@@ -337,9 +491,12 @@ public final class FormalExperimentRunner {
     }
 
     static double selectTau(
-            List<ParetoPoint> pareto, Map<Double, FormalMetrics> metrics) {
+            List<ParetoPoint> pareto,
+            Map<Double, Integer> activationCounts) {
         return pareto.stream()
                 .filter(point -> !point.dominated())
+                .filter(point -> point.tau() < 1.0)
+                .filter(point -> activationCounts.getOrDefault(point.tau(), 0) > 0)
                 .sorted((left, right) -> {
                     double leftScore = tauScore(left.riskCritical(), left.csat());
                     double rightScore = tauScore(right.riskCritical(), right.csat());
@@ -359,9 +516,9 @@ public final class FormalExperimentRunner {
                 })
                 .map(ParetoPoint::tau)
                 .findFirst()
-                .orElseGet(() -> metrics.keySet().stream()
-                        .max(Double::compareTo)
-                        .orElse(1.0));
+                .orElseThrow(() -> new IllegalStateException(
+                        "No effective uncertainty threshold changed a DEV decision. "
+                                + "The experiment must not select an inactive policy."));
     }
 
     private static double tauScore(double risk, double csat) {
